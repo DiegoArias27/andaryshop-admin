@@ -83,13 +83,16 @@ const VariantsEditor = forwardRef<VariantsEditorHandle, VariantsEditorProps>(fun
         const seen = new Map<string, { hex: string; name: string }>()
         for (const p of all) {
           for (const v of p.variants) {
-            // Keyed by name alone (not hex+name) — two variants sharing a
-            // name like "Negro" at very slightly different hexes are the
-            // same color as far as anyone picking from this list cares;
-            // showing two entries that look identical is just confusing
-            // noise.
-            const key = v.color_name.toLowerCase()
-            if (!seen.has(key)) seen.set(key, { hex: v.color_hex, name: v.color_name })
+            // Keyed by trimmed name alone (not hex+name) — two variants
+            // sharing a name like "Negro" at a very slightly different hex,
+            // or with a stray leading/trailing space from manual entry
+            // somewhere, are the same color as far as anyone picking from
+            // this list cares; showing two entries that look identical is
+            // just confusing noise.
+            const name = v.color_name.trim()
+            if (!name) continue
+            const key = name.toLowerCase()
+            if (!seen.has(key)) seen.set(key, { hex: v.color_hex, name })
           }
         }
         setStoreColors([...seen.values()].sort((a, b) => a.name.localeCompare(b.name)))
@@ -103,11 +106,13 @@ const VariantsEditor = forwardRef<VariantsEditorHandle, VariantsEditorProps>(fun
   const productColors = useMemo(() => {
     const seen = new Map<string, { hex: string; name: string }>()
     for (const v of variants) {
-      // Keyed by name alone — two variants named the same (even at a
-      // slightly different hex) are one color as far as this quick-pick
-      // list is concerned.
-      const key = v.color_name.toLowerCase()
-      if (!seen.has(key)) seen.set(key, { hex: v.color_hex, name: v.color_name })
+      // Keyed by trimmed name alone — two variants named the same (even at
+      // a slightly different hex, or with a stray leading/trailing space)
+      // are one color as far as this quick-pick list is concerned.
+      const name = v.color_name.trim()
+      if (!name) continue
+      const key = name.toLowerCase()
+      if (!seen.has(key)) seen.set(key, { hex: v.color_hex, name })
     }
     return [...seen.values()]
   }, [variants])

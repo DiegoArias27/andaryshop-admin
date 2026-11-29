@@ -38,7 +38,7 @@ export default function Login() {
     setLoading(true)
     try {
       await login(email, password)
-      navigate('/productos')
+      navigate('/dashboard')
     } catch (err) {
       // client.ts's request() already translates the raw "Invalid
       // credentials" the backend sends into Spanish.

@@ -426,7 +426,7 @@ export default function ProductsList() {
       }
       if (sizeFilter && !p.variants.some((v) => v.size === sizeFilter)) return false
       if (neckTypeFilter && p.neck_type !== neckTypeFilter) return false
-      if (colorFilter && !p.variants.some((v) => v.color_name === colorFilter)) return false
+      if (colorFilter && !p.variants.some((v) => v.color_name.trim() === colorFilter)) return false
       if (onlyNew && !p.is_new) return false
       if (onlyBestseller && !p.is_bestseller) return false
       if (onlyDiscounted && getProductPriceInfo(p).type !== 'discount') return false
@@ -497,11 +497,17 @@ export default function ProductsList() {
 
   // Keyed by name alone (not hex+name) — two variants named the same (even
   // at a slightly different hex) are one color as far as this filter is
-  // concerned.
+  // concerned. Trimmed first — "Negro" and "Negro " (stray trailing space
+  // from manual entry somewhere) would otherwise look like two separate,
+  // visually-identical colors in the list.
   const colorOptions = useMemo(() => {
     const seen = new Map<string, string>()
     for (const p of products) {
-      for (const v of p.variants) seen.set(v.color_name.toLowerCase(), v.color_name)
+      for (const v of p.variants) {
+        const name = v.color_name.trim()
+        if (!name) continue
+        seen.set(name.toLowerCase(), name)
+      }
     }
     return [...seen.values()].sort((a, b) => a.localeCompare(b))
   }, [products])

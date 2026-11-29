@@ -470,12 +470,14 @@ export default function StockLookup() {
     const seen = new Map<string, { hex: string; name: string }>()
     for (const p of allProducts) {
       for (const v of p.variants) {
-        // Keyed by name alone — two variants named the same (even at a
-        // slightly different hex) are one color as far as this filter is
-        // concerned, and the filter below matches by name for the same
-        // reason.
-        const key = v.color_name.toLowerCase()
-        if (!seen.has(key)) seen.set(key, { hex: v.color_hex, name: v.color_name })
+        // Keyed by trimmed name alone — two variants named the same (even
+        // at a slightly different hex, or with a stray leading/trailing
+        // space from manual entry somewhere) are one color as far as this
+        // filter is concerned, and the filter below matches the same way.
+        const name = v.color_name.trim()
+        if (!name) continue
+        const key = name.toLowerCase()
+        if (!seen.has(key)) seen.set(key, { hex: v.color_hex, name })
       }
     }
     return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name))
@@ -512,7 +514,7 @@ export default function StockLookup() {
           if (brandFilter && String(p.brand_id) !== brandFilter) return false
           if (sizeFilter && !p.variants.some((v) => v.size === sizeFilter)) return false
           if (neckTypeFilter && p.neck_type !== neckTypeFilter) return false
-          if (colorFilter && !p.variants.some((v) => v.color_name === colorFilter)) return false
+          if (colorFilter && !p.variants.some((v) => v.color_name.trim() === colorFilter)) return false
           if (filterNew && !p.is_new) return false
           if (filterBestseller && !p.is_bestseller) return false
           if (filterDiscount && getProductPriceInfo(p).type !== 'discount') return false
