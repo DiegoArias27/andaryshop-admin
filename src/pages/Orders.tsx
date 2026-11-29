@@ -820,9 +820,11 @@ function OrderCard({
           )}
           <strong className="order-card__id">Venta #{order.id}</strong>
           <span className="order-card__date">{new Date(order.created_at).toLocaleString('es-MX')}</span>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={handleCopyLink}>
-            <CopyIcon width={14} height={14} /> Link
-          </button>
+          {order.source === 'whatsapp' && (
+            <button type="button" className="btn btn--ghost btn--sm" onClick={handleCopyLink}>
+              <CopyIcon width={14} height={14} /> Link
+            </button>
+          )}
           {returns.length > 0 && (
             <Link to={`/devoluciones?order=${order.id}`} className="order-card__return-link">
               {hasReturn && hasExchange ? 'Ver devolución y cambio' : hasReturn ? 'Ver devolución' : 'Ver cambio'}
