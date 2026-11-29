@@ -4,12 +4,14 @@ import type { Brand } from '../api/types'
 import { useConfirm } from '../hooks/useConfirm'
 import { useToast } from '../hooks/useToast'
 import ListSkeleton from '../components/ListSkeleton'
+import Modal from '../components/Modal'
 
 export default function Brands() {
   const [brands, setBrands] = useState<Brand[]>([])
   const [loading, setLoading] = useState(true)
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [showCreateModal, setShowCreateModal] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingName, setEditingName] = useState('')
   const confirm = useConfirm()
@@ -36,6 +38,7 @@ export default function Brands() {
       const created = await api.createBrand(name.trim())
       setBrands((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)))
       setName('')
+      setShowCreateModal(false)
       toast(`Marca "${created.name}" creada con éxito`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al crear marca')
@@ -69,7 +72,12 @@ export default function Brands() {
 
   return (
     <div className="page-block">
-      <h1>Marcas</h1>
+      <div className="page-block__header">
+        <h1>Marcas</h1>
+        <button type="button" className="btn btn--accent" onClick={() => setShowCreateModal(true)}>
+          + Agregar
+        </button>
+      </div>
 
       {loading && <ListSkeleton />}
       {error && <p className="state-msg state-msg--error">{error}</p>}
@@ -117,12 +125,25 @@ export default function Brands() {
         </ul>
       )}
 
-      <form className="category-form" onSubmit={handleCreate}>
-        <input placeholder="Nueva marca" value={name} onChange={(e) => setName(e.target.value)} />
-        <button type="submit" className="btn btn--primary">
-          + Agregar
-        </button>
-      </form>
+      {showCreateModal && (
+        <Modal title="Nueva marca" onClose={() => setShowCreateModal(false)}>
+          <form className="category-form" onSubmit={handleCreate}>
+            <label className="form-field">
+              Nombre
+              <input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+            </label>
+            {error && <p className="form-error">{error}</p>}
+            <div className="form-actions">
+              <button type="button" className="btn btn--ghost" onClick={() => setShowCreateModal(false)}>
+                Cancelar
+              </button>
+              <button type="submit" className="btn btn--accent">
+                + Agregar
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   )
 }

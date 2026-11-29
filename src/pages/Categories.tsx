@@ -162,6 +162,7 @@ export default function Categories() {
   const [newImageZoom, setNewImageZoom] = useState<number | null>(null)
   const [newScrimOpacity, setNewScrimOpacity] = useState<number | null>(null)
 
+  const [showCreateModal, setShowCreateModal] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingName, setEditingName] = useState('')
   const [editingImageUrl, setEditingImageUrl] = useState<string | null>(null)
@@ -223,6 +224,7 @@ export default function Categories() {
       setNewImageFocusY(50)
       setNewImageZoom(null)
       setNewScrimOpacity(null)
+      setShowCreateModal(false)
       toast(`Categoría "${created.name}" creada con éxito`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al crear categoría')
@@ -335,7 +337,12 @@ export default function Categories() {
 
   return (
     <div className="page-block">
-      <h1>Categorías</h1>
+      <div className="page-block__header">
+        <h1>Categorías</h1>
+        <button type="button" className="btn btn--accent" onClick={() => setShowCreateModal(true)}>
+          + Agregar
+        </button>
+      </div>
 
       {loading && <ListSkeleton />}
       {error && <p className="state-msg state-msg--error">{error}</p>}
@@ -398,36 +405,52 @@ export default function Categories() {
         </>
       )}
 
-      <form className="category-form" onSubmit={handleCreate}>
-        <input placeholder="Nueva categoría" value={name} onChange={(e) => setName(e.target.value)} />
-        <input placeholder="Frase (opcional)" value={newTagline} onChange={(e) => setNewTagline(e.target.value)} />
-        {newImageUrl ? (
-          <ImagePositionEditor
-            imageUrl={newImageUrl}
-            focusX={newImageFocusX}
-            focusY={newImageFocusY}
-            zoom={newImageZoom}
-            scrimOpacity={newScrimOpacity}
-            aspectRatio={CATEGORY_TILE_RATIO}
-            onChange={(next) => {
-              setNewImageFocusX(next.focusX)
-              setNewImageFocusY(next.focusY)
-              setNewImageZoom(next.zoom)
-              setNewScrimOpacity(next.scrimOpacity)
-            }}
-          />
-        ) : (
-          <ImageUploader
-            variant="inline"
-            label="+ Foto"
-            sizeHint={CATEGORY_TILE_SIZE_HINT}
-            onUploaded={setNewImageUrl}
-          />
-        )}
-        <button type="submit" className="btn btn--primary">
-          + Agregar
-        </button>
-      </form>
+      {showCreateModal && (
+        <Modal title="Nueva categoría" onClose={() => setShowCreateModal(false)}>
+          <form className="category-form" onSubmit={handleCreate}>
+            {newImageUrl ? (
+              <ImagePositionEditor
+                imageUrl={newImageUrl}
+                focusX={newImageFocusX}
+                focusY={newImageFocusY}
+                zoom={newImageZoom}
+                scrimOpacity={newScrimOpacity}
+                aspectRatio={CATEGORY_TILE_RATIO}
+                onChange={(next) => {
+                  setNewImageFocusX(next.focusX)
+                  setNewImageFocusY(next.focusY)
+                  setNewImageZoom(next.zoom)
+                  setNewScrimOpacity(next.scrimOpacity)
+                }}
+              />
+            ) : (
+              <ImageUploader
+                variant="inline"
+                label="+ Foto"
+                sizeHint={CATEGORY_TILE_SIZE_HINT}
+                onUploaded={setNewImageUrl}
+              />
+            )}
+            <label className="form-field">
+              Nombre
+              <input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+            </label>
+            <label className="form-field">
+              Frase (opcional)
+              <input value={newTagline} onChange={(e) => setNewTagline(e.target.value)} />
+            </label>
+            {error && <p className="form-error">{error}</p>}
+            <div className="form-actions">
+              <button type="button" className="btn btn--ghost" onClick={() => setShowCreateModal(false)}>
+                Cancelar
+              </button>
+              <button type="submit" className="btn btn--accent">
+                + Agregar
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
 
       {editingId != null && (
         <Modal title="Editar categoría" onClose={() => setEditingId(null)}>
