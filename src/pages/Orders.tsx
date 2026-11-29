@@ -488,13 +488,11 @@ function OrderCard({
   const [viewerImages, setViewerImages] = useState<LightboxImage[] | null>(null)
   // An order item's photo is a frozen snapshot from whenever the sale was
   // made — if that exact file was later deleted/replaced (the product got a
-  // new photo, or lost it entirely), the URL 404s. Tracked per key so one
-  // broken snapshot falls back to the plain placeholder instead of showing
-  // the browser's own broken-image glyph, without hiding every OTHER
-  // item's photo in the same order. The thumbnail itself still stays
-  // clickable either way — galleryForItem below falls through to the live
-  // product's CURRENT photos when it can find one by product_id, which is
-  // often still there even though this exact snapshot isn't.
+  // new photo, or lost it entirely), the URL 404s. Tracked per key (see
+  // bestItemImage below) so a broken snapshot — or the live fallback photo
+  // it falls through to, if THAT somehow fails too — shows the plain
+  // placeholder instead of the browser's own broken-image glyph, without
+  // hiding every OTHER item's photo in the same order.
   const [brokenImageKeys, setBrokenImageKeys] = useState<Set<string>>(new Set())
   function markImageBroken(key: string) {
     setBrokenImageKeys((prev) => (prev.has(key) ? prev : new Set(prev).add(key)))
@@ -714,6 +712,26 @@ function OrderCard({
     return fallbackUrl ? [{ url: fallbackUrl, label: fallbackLabel }] : []
   }
 
+  // Same idea as galleryForItem, for the small inline thumbnail itself —
+  // once the snapshot's own URL is missing or known to be broken, falls
+  // back to the live product's current cover photo instead of an empty
+  // box, if one can be found. Returns the url to actually render plus the
+  // brokenImageKeys key to mark if THAT one fails too — null once nothing
+  // is left to try.
+  function bestItemImage(
+    key: string,
+    snapshotUrl: string | null | undefined,
+    productId: number | null | undefined
+  ): { url: string; errorKey: string } | null {
+    if (snapshotUrl && !brokenImageKeys.has(key)) return { url: snapshotUrl, errorKey: key }
+    const product = productId != null ? (products ?? []).find((p) => p.id === productId) : undefined
+    const fallbackKey = `${key}-fallback`
+    if (product?.main_image_url && !brokenImageKeys.has(fallbackKey)) {
+      return { url: product.main_image_url, errorKey: fallbackKey }
+    }
+    return null
+  }
+
   const hasReturn = returns.some((r) => r.type === 'return')
   const hasExchange = returns.some((r) => r.type === 'exchange')
   const showsReturnStatus = order.status === 'confirmed' && (hasReturn || hasExchange)
@@ -825,20 +843,18 @@ function OrderCard({
             <div key={group.label} className="order-card__group">
               {showGroupLabels && <h4 className="order-card__group-label">{group.label}</h4>}
               <ul className="order-card__items">
-                {group.items.map((item) => (
+                {group.items.map((item) => {
+                  const thumb = bestItemImage(`item-${item.id}`, item.main_image_url, item.product_id)
+                  return (
                   <li key={item.id} className="order-card__item">
-                    {item.main_image_url ? (
+                    {thumb ? (
                       <button
                         type="button"
                         className="order-card__item-thumb-btn"
                         onClick={() => setViewerImages(galleryForItem(item.product_id, item.main_image_url, item.product_name))}
                         aria-label="Ver imagen en grande"
                       >
-                        {brokenImageKeys.has(`item-${item.id}`) ? (
-                          <div className="order-card__item-thumb" />
-                        ) : (
-                          <img src={item.main_image_url} alt="" onError={() => markImageBroken(`item-${item.id}`)} />
-                        )}
+                        <img src={thumb.url} alt="" onError={() => markImageBroken(thumb.errorKey)} />
                       </button>
                     ) : (
                       <div className="order-card__item-thumb" />
@@ -874,7 +890,8 @@ function OrderCard({
                       </Link>
                     )}
                   </li>
-                ))}
+                  )
+                })}
               </ul>
             </div>
           ))}
@@ -1000,26 +1017,23 @@ function OrderCard({
                     itemStock != null
                       ? Math.max(item.quantity, itemStock - committedQtyInDraft(item.variantId, idx))
                       : undefined
+                  const thumb = bestItemImage(`draft-${idx}`, item.mainImageUrl, item.productId)
                   return (
                   <tr key={idx}>
                     <td className="admin-table__cell--media">
-                      {item.mainImageUrl ? (
+                      {thumb ? (
                         <button
                           type="button"
                           className="order-card__item-thumb-btn"
                           onClick={() => setViewerImages(galleryForItem(item.productId, item.mainImageUrl, item.productName))}
                           aria-label="Ver imagen en grande"
                         >
-                          {brokenImageKeys.has(`draft-${idx}`) ? (
-                            <div className="admin-table__thumb admin-table__thumb--empty" />
-                          ) : (
-                            <img
-                              src={item.mainImageUrl}
-                              alt=""
-                              className="admin-table__thumb"
-                              onError={() => markImageBroken(`draft-${idx}`)}
-                            />
-                          )}
+                          <img
+                            src={thumb.url}
+                            alt=""
+                            className="admin-table__thumb"
+                            onError={() => markImageBroken(thumb.errorKey)}
+                          />
                         </button>
                       ) : (
                         <div className="admin-table__thumb admin-table__thumb--empty" />
