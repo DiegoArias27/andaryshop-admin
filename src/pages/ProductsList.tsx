@@ -427,7 +427,10 @@ export default function ProductsList() {
       } else if (brandId && String(p.brand_id) !== brandId) {
         return false
       }
-      if (sizeFilter && !p.variants.some((v) => v.size === sizeFilter)) return false
+      // Stock-aware — a size the product technically has registered but with
+      // zero units left isn't actually something a customer could buy, so
+      // filtering by it shouldn't surface the product as if it were.
+      if (sizeFilter && !p.variants.some((v) => v.size === sizeFilter && v.stock > 0)) return false
       if (neckTypeFilter && p.neck_type !== neckTypeFilter) return false
       if (colorFilter && !p.variants.some((v) => v.color_name.trim() === colorFilter)) return false
       if (onlyNew && !p.is_new) return false

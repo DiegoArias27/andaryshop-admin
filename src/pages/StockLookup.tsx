@@ -520,7 +520,16 @@ export default function StockLookup() {
           if (!p.is_active) return false
           if (categoryFilter && String(p.category_id) !== categoryFilter) return false
           if (brandFilter && String(p.brand_id) !== brandFilter) return false
-          if (sizeFilter && !p.variants.some((v) => v.size === sizeFilter)) return false
+          // Stock-aware outside Reabastecer — a size the product technically
+          // has registered but with zero units left isn't actually
+          // sellable, so filtering by it shouldn't surface it as if it
+          // were. Reabastecer deliberately keeps the old behavior: finding
+          // exactly those depleted sizes is the whole point there.
+          if (
+            sizeFilter &&
+            !p.variants.some((v) => v.size === sizeFilter && (restockMode || v.stock > 0))
+          )
+            return false
           if (neckTypeFilter && p.neck_type !== neckTypeFilter) return false
           if (colorFilter && !p.variants.some((v) => v.color_name.trim() === colorFilter)) return false
           if (filterNew && !p.is_new) return false
