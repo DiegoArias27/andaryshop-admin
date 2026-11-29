@@ -16,13 +16,16 @@ import {
   CheckIcon,
   CloseIcon,
   EditIcon,
+  FlameIcon,
   GiftIcon,
   MinusIcon,
+  PercentIcon,
   PlusIcon,
   PrinterIcon,
   SearchIcon,
   SettingsIcon,
   ShirtIcon,
+  StarIcon,
   TransferIcon,
   TrashIcon,
   UploadCloudIcon,
@@ -1099,6 +1102,7 @@ export default function StockLookup() {
               className={`chip-filter ${filterNew ? 'chip-filter--active' : ''}`}
               onClick={() => setFilterNew((v) => !v)}
             >
+              <StarIcon width={14} height={14} fill="currentColor" style={{ color: 'var(--blue)' }} />
               Nuevo
             </button>
             <button
@@ -1106,6 +1110,7 @@ export default function StockLookup() {
               className={`chip-filter ${filterBestseller ? 'chip-filter--active' : ''}`}
               onClick={() => setFilterBestseller((v) => !v)}
             >
+              <FlameIcon width={14} height={14} fill="currentColor" style={{ color: 'var(--amber)' }} />
               Más vendido
             </button>
             <button
@@ -1113,6 +1118,7 @@ export default function StockLookup() {
               className={`chip-filter ${filterDiscount ? 'chip-filter--active' : ''}`}
               onClick={() => setFilterDiscount((v) => !v)}
             >
+              <PercentIcon width={14} height={14} fill="currentColor" style={{ color: 'var(--pink)' }} />
               Con descuento
             </button>
             {filtersActive && !restockMode && (
