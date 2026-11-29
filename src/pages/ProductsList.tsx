@@ -104,6 +104,11 @@ export default function ProductsList() {
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [brands, setBrands] = useState<Brand[]>([])
+  // All-time confirmed, non-gift units sold per product — for the Vendidas
+  // column. A separate, admin-only fetch (not mixed into getProducts,
+  // which the storefront also hits on every page load and has no use for
+  // this) — missing from the map just reads as 0 sold.
+  const [salesCounts, setSalesCounts] = useState<Map<number, number>>(new Map())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   // True while the restore effect below is actively re-applying a saved
@@ -153,6 +158,16 @@ export default function ProductsList() {
         setError(err.message)
         setLoading(false)
       })
+    // Its own separate call, failing silently — a Vendidas column stuck at
+    // 0 everywhere is a much smaller problem than blocking the whole page
+    // on it.
+    api
+      .getProductSalesCounts()
+      .then((rows) => {
+        if (ignore) return
+        setSalesCounts(new Map(rows.map((r) => [r.productId, r.sold])))
+      })
+      .catch(() => {})
     return () => {
       ignore = true
     }
@@ -690,6 +705,7 @@ export default function ProductsList() {
                 <th>Categoría</th>
                 <th>Precio</th>
                 <th>Stock total</th>
+                <th>Vendidas</th>
                 <th>Estado</th>
                 <th></th>
               </tr>
@@ -765,6 +781,7 @@ export default function ProductsList() {
                       )}
                     </td>
                     <td data-label="Stock total">{totalStock}</td>
+                    <td data-label="Vendidas">{salesCounts.get(p.id) ?? 0}</td>
                     <td data-label="Estado">
                       {totalStock === 0 ? (
                         <span className="tag tag--outofstock">Agotado</span>

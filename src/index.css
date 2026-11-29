@@ -6801,6 +6801,10 @@ img {
   text-align: right;
 }
 
+.order-card__item-goto {
+  flex-shrink: 0;
+}
+
 .order-card__discount {
   font-size: 16px;
   color: var(--red);

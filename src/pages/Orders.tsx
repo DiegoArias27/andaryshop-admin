@@ -855,6 +855,17 @@ function OrderCard({
                     <span className="order-card__item-price">
                       {item.is_gift ? 'Gratis' : formatPrice(itemLineTotal(item))}
                     </span>
+                    {item.product_id != null && (
+                      <Link
+                        to={`/productos/${item.product_id}`}
+                        className="icon-btn icon-btn--ghost order-card__item-goto"
+                        aria-label="Ver en Productos"
+                        title="Ver en Productos"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <PackageIcon width={14} height={14} />
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ul>

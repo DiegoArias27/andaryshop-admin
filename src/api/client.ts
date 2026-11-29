@@ -179,6 +179,7 @@ export const api = {
   deleteBrand: (id: number) => request<void>(`/brands/${id}`, { method: 'DELETE' }),
 
   getProducts: () => request<Product[]>('/products?includeInactive=true'),
+  getProductSalesCounts: () => request<{ productId: number; sold: number }[]>('/products/sales-counts'),
   getProduct: (id: number) => request<Product>(`/products/${id}`),
   createProduct: (data: ProductInput) =>
     request<Product>('/products', { method: 'POST', body: JSON.stringify(data) }),
