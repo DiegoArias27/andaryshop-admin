@@ -770,6 +770,9 @@ export interface AppSettings {
   label_width_mm: number
   label_height_mm: number
   low_stock_threshold: number
+  /** "Agotado" (stock 0) is always shown regardless — this only switches
+   * the non-zero "bajo stock" level off (badges, filters, notifications). */
+  low_stock_enabled: number
   bestseller_min_qty: number
   bestseller_limit: number
   updated_at: string
@@ -779,6 +782,7 @@ export interface AppSettingsUpdate {
   labelWidthMm?: number
   labelHeightMm?: number
   lowStockThreshold?: number
+  lowStockEnabled?: boolean
   bestsellerMinQty?: number
   bestsellerLimit?: number
 }

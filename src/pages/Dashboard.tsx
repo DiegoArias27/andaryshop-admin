@@ -102,6 +102,7 @@ export default function Dashboard() {
   const [viewerImages, setViewerImages] = useState<LightboxImage[] | null>(null)
   const settings = useAppSettings()
   const lowStockThreshold = settings?.low_stock_threshold ?? 5
+  const lowStockEnabled = settings ? !!settings.low_stock_enabled : true
 
   // Which category "Stock por marca" is scoped to — defaults to Playeras
   // once categories load (falling back to the first one if this shop has
@@ -286,11 +287,13 @@ export default function Dashboard() {
               <span className="dashboard-kpi__value">{totalStockUnits}</span>
               <span className="dashboard-kpi__label">Unidades en stock</span>
             </button>
-            <button type="button" className="dashboard-kpi" onClick={() => goToProducts({ onlyLowStock: true })}>
-              <WarningIcon className="dashboard-kpi__icon" style={{ color: 'var(--amber)' }} />
-              <span className="dashboard-kpi__value">{lowStockCount}</span>
-              <span className="dashboard-kpi__label">Con bajo stock</span>
-            </button>
+            {lowStockEnabled && (
+              <button type="button" className="dashboard-kpi" onClick={() => goToProducts({ onlyLowStock: true })}>
+                <WarningIcon className="dashboard-kpi__icon" style={{ color: 'var(--amber)' }} />
+                <span className="dashboard-kpi__value">{lowStockCount}</span>
+                <span className="dashboard-kpi__label">Con bajo stock</span>
+              </button>
+            )}
             <button type="button" className="dashboard-kpi" onClick={() => goToProducts({ onlyOutOfStock: true })}>
               <NoStockIcon className="dashboard-kpi__icon" style={{ color: 'var(--red)' }} />
               <span className="dashboard-kpi__value">{outOfStockCount}</span>

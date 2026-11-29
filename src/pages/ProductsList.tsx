@@ -108,6 +108,9 @@ export default function ProductsList() {
   const navigate = useNavigate()
   const settings = useAppSettings()
   const lowStockThreshold = settings?.low_stock_threshold ?? 5
+  // "Agotado" stays on regardless — this only gates the non-zero "bajo
+  // stock" level (badge, filter chip, the per-row "Checar stock" note).
+  const lowStockEnabled = settings ? !!settings.low_stock_enabled : true
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [brands, setBrands] = useState<Brand[]>([])
@@ -641,15 +644,17 @@ export default function ProductsList() {
           <PercentIcon width={14} height={14} fill="currentColor" style={{ color: 'var(--pink)' }} />
           <span>Descuento</span>
         </button>
-        <button
-          type="button"
-          className={`filter-check-pill ${onlyLowStock ? 'filter-check-pill--active' : ''}`}
-          onClick={() => toggleBooleanFilter(setOnlyLowStock)}
-        >
-          {onlyLowStock ? <CheckSquareIcon width={16} height={16} /> : <SquareIcon width={16} height={16} />}
-          <WarningIcon width={14} height={14} fill="currentColor" style={{ color: 'var(--amber)' }} />
-          <span>Bajo en stock</span>
-        </button>
+        {lowStockEnabled && (
+          <button
+            type="button"
+            className={`filter-check-pill ${onlyLowStock ? 'filter-check-pill--active' : ''}`}
+            onClick={() => toggleBooleanFilter(setOnlyLowStock)}
+          >
+            {onlyLowStock ? <CheckSquareIcon width={16} height={16} /> : <SquareIcon width={16} height={16} />}
+            <WarningIcon width={14} height={14} fill="currentColor" style={{ color: 'var(--amber)' }} />
+            <span>Bajo en stock</span>
+          </button>
+        )}
         <button
           type="button"
           className={`filter-check-pill ${onlyOutOfStock ? 'filter-check-pill--active' : ''}`}
@@ -849,8 +854,10 @@ export default function ProductsList() {
                           <span className={`tag ${p.is_active ? 'tag--active' : 'tag--inactive'}`}>
                             {p.is_active ? 'Activo' : 'Inactivo'}
                           </span>
-                          {totalStock <= lowStockThreshold && <span className="tag tag--lowstock">Bajo stock</span>}
-                          {totalStock > lowStockThreshold && hasOutOfStockVariant && (
+                          {lowStockEnabled && totalStock <= lowStockThreshold && (
+                            <span className="tag tag--lowstock">Bajo stock</span>
+                          )}
+                          {lowStockEnabled && totalStock > lowStockThreshold && hasOutOfStockVariant && (
                             <span className="tag tag--lowstock" title="Al menos una talla/color está agotado">
                               Checar stock
                             </span>

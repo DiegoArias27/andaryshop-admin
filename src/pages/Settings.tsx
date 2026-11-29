@@ -3,11 +3,13 @@ import { api } from '../api/client'
 import type { AppSettings } from '../api/types'
 import { useToast } from '../hooks/useToast'
 import FormSkeleton from '../components/FormSkeleton'
+import ToggleSwitch from '../components/ToggleSwitch'
 
 type DraftSettings = {
   labelWidthMm: string
   labelHeightMm: string
   lowStockThreshold: string
+  lowStockEnabled: boolean
   bestsellerMinQty: string
   bestsellerLimit: string
 }
@@ -17,6 +19,7 @@ function toDraft(s: AppSettings): DraftSettings {
     labelWidthMm: String(s.label_width_mm),
     labelHeightMm: String(s.label_height_mm),
     lowStockThreshold: String(s.low_stock_threshold),
+    lowStockEnabled: !!s.low_stock_enabled,
     bestsellerMinQty: String(s.bestseller_min_qty),
     bestsellerLimit: String(s.bestseller_limit),
   }
@@ -41,7 +44,7 @@ export default function Settings() {
 
   const dirty = !!settings && !!draft && JSON.stringify(toDraft(settings)) !== JSON.stringify(draft)
 
-  function updateField(key: keyof DraftSettings, value: string) {
+  function updateField(key: Exclude<keyof DraftSettings, 'lowStockEnabled'>, value: string) {
     setDraft((d) => (d ? { ...d, [key]: value } : d))
   }
 
@@ -54,6 +57,7 @@ export default function Settings() {
         labelWidthMm: Number(draft.labelWidthMm),
         labelHeightMm: Number(draft.labelHeightMm),
         lowStockThreshold: Number(draft.lowStockThreshold),
+        lowStockEnabled: draft.lowStockEnabled,
         bestsellerMinQty: Number(draft.bestsellerMinQty),
         bestsellerLimit: Number(draft.bestsellerLimit),
       })
@@ -109,21 +113,25 @@ export default function Settings() {
         </div>
 
         <h2 style={{ marginTop: 24 }}>Inventario</h2>
-        <p className="page-block__hint">
-          A partir de qué cantidad de stock un producto se marca como "Bajo stock" en Productos y Punto de venta, y
-          dispara una notificación.
-        </p>
-        <div className="form-grid">
-          <label className="form-field">
-            Mínimo de bajo stock
-            <input
-              type="number" inputMode="numeric"
-              min="1"
-              value={draft.lowStockThreshold}
-              onChange={(e) => updateField('lowStockThreshold', e.target.value)}
-            />
-          </label>
-        </div>
+        <ToggleSwitch
+          label="Alertas de bajo stock"
+          hint='Muestra "Bajo stock" en Productos y Punto de venta, y dispara una notificación — "Agotado" se muestra siempre, sin importar este switch.'
+          checked={draft.lowStockEnabled}
+          onChange={(checked) => setDraft((d) => (d ? { ...d, lowStockEnabled: checked } : d))}
+        />
+        {draft.lowStockEnabled && (
+          <div className="form-grid" style={{ marginTop: 12 }}>
+            <label className="form-field">
+              Mínimo de bajo stock
+              <input
+                type="number" inputMode="numeric"
+                min="1"
+                value={draft.lowStockThreshold}
+                onChange={(e) => updateField('lowStockThreshold', e.target.value)}
+              />
+            </label>
+          </div>
+        )}
 
         <h2 style={{ marginTop: 24 }}>Más vendido</h2>
         <p className="page-block__hint">

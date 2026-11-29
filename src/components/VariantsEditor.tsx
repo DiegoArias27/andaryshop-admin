@@ -7,6 +7,7 @@ import { useToast } from '../hooks/useToast'
 import { useConfirm } from '../hooks/useConfirm'
 import NumberField from './NumberField'
 import ColorPicker from './ColorPicker'
+import { useAppSettings } from '../hooks/useAppSettings'
 
 interface VariantsEditorProps {
   productId: number
@@ -31,7 +32,6 @@ export interface VariantsEditorHandle {
 }
 
 const emptyDraft = { size: '', colorName: '', colorHex: '#0d0d0d', barcode: '', stock: '' }
-const LOW_STOCK_THRESHOLD = 5
 // Unitalla stays in the list alongside the real size range — caps
 // (Gorras) and other one-size items already use it for real, so
 // excluding it would leave their existing/future variants with no
@@ -71,6 +71,11 @@ const VariantsEditor = forwardRef<VariantsEditorHandle, VariantsEditorProps>(fun
   const [baseline, setBaseline] = useState<ProductVariant[]>(initialVariants)
   const [variants, setVariants] = useState<ProductVariant[]>(initialVariants)
   const [draft, setDraft] = useState(emptyDraft)
+  const settings = useAppSettings()
+  const lowStockThreshold = settings?.low_stock_threshold ?? 5
+  // "Agotado" (stock 0, handled separately below) stays on regardless —
+  // this only gates the non-zero "bajo stock" row highlight/tag.
+  const lowStockEnabled = settings ? !!settings.low_stock_enabled : true
   // Every color currently in use by ANY product in the store, not just this
   // one — fetched once and kept as plain data (no separate cache to clean
   // up): a shade shows up here exactly as long as some variant somewhere
@@ -493,7 +498,7 @@ const VariantsEditor = forwardRef<VariantsEditorHandle, VariantsEditorProps>(fun
                 className={[
                   dragIndex === index ? 'assigned-products-table__row--dragging' : '',
                   v.stock === 0 ? 'variants-table__row--outofstock' : '',
-                  v.stock > 0 && v.stock <= LOW_STOCK_THRESHOLD ? 'variants-table__row--lowstock' : '',
+                  lowStockEnabled && v.stock > 0 && v.stock <= lowStockThreshold ? 'variants-table__row--lowstock' : '',
                 ]
                   .filter(Boolean)
                   .join(' ')}
@@ -596,7 +601,7 @@ const VariantsEditor = forwardRef<VariantsEditorHandle, VariantsEditorProps>(fun
                       }}
                     />
                     {v.stock === 0 && <span className="tag tag--outofstock">Agotado</span>}
-                    {v.stock > 0 && v.stock <= LOW_STOCK_THRESHOLD && (
+                    {lowStockEnabled && v.stock > 0 && v.stock <= lowStockThreshold && (
                       <span className="tag tag--lowstock">Bajo stock</span>
                     )}
                   </div>

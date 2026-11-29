@@ -41,15 +41,17 @@ const AUTO_SEARCH_DEBOUNCE_MS = 300
 // string — treat anything past this length as a misdirected scan.
 const QTY_MAX_DIGITS = 5
 
-function stockClass(stock: number, lowStockThreshold: number): string {
+// "Sin stock" is always shown regardless — lowStockEnabled only gates the
+// non-zero "bajo stock" level.
+function stockClass(stock: number, lowStockThreshold: number, lowStockEnabled: boolean): string {
   if (stock === 0) return 'stock-flag--out'
-  if (stock <= lowStockThreshold) return 'stock-flag--low'
+  if (lowStockEnabled && stock <= lowStockThreshold) return 'stock-flag--low'
   return ''
 }
 
-function stockChipLabel(stock: number, lowStockThreshold: number): string {
+function stockChipLabel(stock: number, lowStockThreshold: number, lowStockEnabled: boolean): string {
   if (stock === 0) return 'Sin stock'
-  if (stock <= lowStockThreshold) return `Quedan ${stock}`
+  if (lowStockEnabled && stock <= lowStockThreshold) return `Quedan ${stock}`
   return ''
 }
 
@@ -81,6 +83,9 @@ export default function StockLookup() {
     ? { widthMm: settings.label_width_mm, heightMm: settings.label_height_mm }
     : DEFAULT_LABEL_SIZE
   const lowStockThreshold = settings?.low_stock_threshold ?? 5
+  // "Sin stock" stays on regardless — this only gates the non-zero "bajo
+  // stock" level.
+  const lowStockEnabled = settings ? !!settings.low_stock_enabled : true
   const { holdSale, pendingResume, clearPendingResume } = usePosSession()
   const [restocking, setRestocking] = useState(false)
   const [allProducts, setAllProducts] = useState<Product[]>([])
@@ -1169,10 +1174,10 @@ export default function StockLookup() {
                           <span className="color-dot" style={{ backgroundColor: p.variants[0].color_hex }} />
                           {p.variants[0].color_name} · {p.variants[0].size}
                           {p.variants[0].barcode && ` · ${p.variants[0].barcode}`}
-                          {stockChipLabel(p.variants[0].stock, lowStockThreshold) && (
-                            <span className={`stock-flag ${stockClass(p.variants[0].stock, lowStockThreshold)}`}>
+                          {stockChipLabel(p.variants[0].stock, lowStockThreshold, lowStockEnabled) && (
+                            <span className={`stock-flag ${stockClass(p.variants[0].stock, lowStockThreshold, lowStockEnabled)}`}>
                               {' '}
-                              ({stockChipLabel(p.variants[0].stock, lowStockThreshold)})
+                              ({stockChipLabel(p.variants[0].stock, lowStockThreshold, lowStockEnabled)})
                             </span>
                           )}
                         </span>
@@ -1206,8 +1211,8 @@ export default function StockLookup() {
                             <span className="color-dot" style={{ backgroundColor: v.color_hex }} />
                             {v.color_name} · {v.size}
                             {v.barcode && ` · ${v.barcode}`}
-                            {stockChipLabel(v.stock, lowStockThreshold) && (
-                              <span className={`stock-flag ${stockClass(v.stock, lowStockThreshold)}`}> ({stockChipLabel(v.stock, lowStockThreshold)})</span>
+                            {stockChipLabel(v.stock, lowStockThreshold, lowStockEnabled) && (
+                              <span className={`stock-flag ${stockClass(v.stock, lowStockThreshold, lowStockEnabled)}`}> ({stockChipLabel(v.stock, lowStockThreshold, lowStockEnabled)})</span>
                             )}
                           </button>
                         )
@@ -1283,7 +1288,7 @@ export default function StockLookup() {
                 <div>
                   Stock actual
                   <span className="stock-result__stock-row">
-                    <strong className={stockClass(result.stock, lowStockThreshold)}>{result.stock}</strong>
+                    <strong className={stockClass(result.stock, lowStockThreshold, lowStockEnabled)}>{result.stock}</strong>
                     {resultProduct && resultProduct.variants.length > 1 && (
                       <button
                         type="button"
@@ -1308,8 +1313,8 @@ export default function StockLookup() {
                     >
                       <span className="color-dot" style={{ backgroundColor: v.color_hex }} />
                       {v.color_name} · {v.size}
-                      {stockChipLabel(v.stock, lowStockThreshold) && (
-                        <span className={`stock-flag ${stockClass(v.stock, lowStockThreshold)}`}> ({stockChipLabel(v.stock, lowStockThreshold)})</span>
+                      {stockChipLabel(v.stock, lowStockThreshold, lowStockEnabled) && (
+                        <span className={`stock-flag ${stockClass(v.stock, lowStockThreshold, lowStockEnabled)}`}> ({stockChipLabel(v.stock, lowStockThreshold, lowStockEnabled)})</span>
                       )}
                     </button>
                   ))}
