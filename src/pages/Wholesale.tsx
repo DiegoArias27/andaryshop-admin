@@ -9,6 +9,10 @@ import TableSkeleton from '../components/TableSkeleton'
 
 const emptyDraft = { categoryId: '', minQty: '', maxQty: '', pricePerUnit: '', isFeatured: false }
 const ALL_CATEGORIES_LABEL = 'Todas las categorías'
+// Distinct from '' (no filter at all — show every group) — the tiers' own
+// category_id is already nullable to mean "todas las categorías", so the
+// filter needs its own sentinel to let the admin single out just that group.
+const ALL_CATEGORIES_VALUE = '__all__'
 
 function sortTiers(list: WholesaleTier[]) {
   return [...list].sort((a, b) => a.min_qty - b.min_qty)
@@ -35,6 +39,8 @@ export default function Wholesale() {
   const [error, setError] = useState<string | null>(null)
   const [draft, setDraft] = useState(emptyDraft)
   const [creating, setCreating] = useState(false)
+  const [showCreateModal, setShowCreateModal] = useState(false)
+  const [categoryFilter, setCategoryFilter] = useState('')
 
   const [editingTier, setEditingTier] = useState<WholesaleTier | null>(null)
   const [editDraft, setEditDraft] = useState(emptyDraft)
@@ -73,6 +79,7 @@ export default function Wholesale() {
       })
       setTiers((prev) => sortTiers(applyTierUpdate(prev, created)))
       setDraft((d) => ({ ...emptyDraft, categoryId: d.categoryId }))
+      setShowCreateModal(false)
       toast('Rango agregado con éxito')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al agregar el rango')
@@ -146,9 +153,20 @@ export default function Wholesale() {
     return entries
   }, [tiers, categories])
 
+  const visibleGroups = useMemo(() => {
+    if (!categoryFilter) return groups
+    if (categoryFilter === ALL_CATEGORIES_VALUE) return groups.filter(([categoryId]) => categoryId === null)
+    return groups.filter(([categoryId]) => String(categoryId) === categoryFilter)
+  }, [groups, categoryFilter])
+
   return (
     <div className="page-block">
-      <h1>Mayoreo</h1>
+      <div className="page-block__header">
+        <h1>Mayoreo</h1>
+        <button type="button" className="btn btn--accent" onClick={() => setShowCreateModal(true)}>
+          + Agregar rango
+        </button>
+      </div>
 
       {loading && <TableSkeleton columns={5} />}
       {error && <p className="state-msg state-msg--error">{error}</p>}
@@ -156,9 +174,27 @@ export default function Wholesale() {
       {!loading && (
         <div className="card">
           <h2>Rangos de mayoreo</h2>
+          {groups.length > 1 && (
+            <select
+              className="category-select"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              style={{ marginBottom: 12 }}
+            >
+              <option value="">Todas las secciones</option>
+              {groups.map(([categoryId]) => (
+                <option key={categoryId ?? 'all'} value={categoryId === null ? ALL_CATEGORIES_VALUE : String(categoryId)}>
+                  {categoryId === null ? ALL_CATEGORIES_LABEL : categories.find((c) => c.id === categoryId)?.name ?? '—'}
+                </option>
+              ))}
+            </select>
+          )}
           {groups.length === 0 && <p className="state-msg">Aún no hay rangos de mayoreo configurados.</p>}
+          {groups.length > 0 && visibleGroups.length === 0 && (
+            <p className="state-msg">Ningún rango coincide con el filtro.</p>
+          )}
 
-          {groups.map(([categoryId, groupTiers]) => (
+          {visibleGroups.map(([categoryId, groupTiers]) => (
             <div key={categoryId ?? 'all'} className="wholesale-group">
               <h3 className="wholesale-group__title">
                 {categoryId === null ? ALL_CATEGORIES_LABEL : categories.find((c) => c.id === categoryId)?.name ?? '—'}
@@ -197,39 +233,57 @@ export default function Wholesale() {
             </div>
           ))}
 
-          <form className="variant-form wholesale-tier-form" onSubmit={handleAdd} style={{ marginTop: 16 }}>
-            <select value={draft.categoryId} onChange={(e) => setDraft((d) => ({ ...d, categoryId: e.target.value }))}>
-              <option value="">{ALL_CATEGORIES_LABEL}</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <input
-              type="number" inputMode="numeric"
-              min="1"
-              placeholder="Cantidad mínima"
-              value={draft.minQty}
-              onChange={(e) => setDraft((d) => ({ ...d, minQty: e.target.value }))}
-              required
-            />
-            <input
-              type="number" inputMode="numeric"
-              min="1"
-              placeholder="Cantidad máxima (opcional)"
-              value={draft.maxQty}
-              onChange={(e) => setDraft((d) => ({ ...d, maxQty: e.target.value }))}
-            />
-            <input
-              type="number" inputMode="decimal"
-              step="0.01"
-              min="0"
-              placeholder="Precio por unidad"
-              value={draft.pricePerUnit}
-              onChange={(e) => setDraft((d) => ({ ...d, pricePerUnit: e.target.value }))}
-              required
-            />
+        </div>
+      )}
+
+      {showCreateModal && (
+        <Modal title="Nuevo rango de mayoreo" onClose={() => setShowCreateModal(false)}>
+          <form onSubmit={handleAdd}>
+            <label className="form-field">
+              Categoría
+              <select value={draft.categoryId} onChange={(e) => setDraft((d) => ({ ...d, categoryId: e.target.value }))}>
+                <option value="">{ALL_CATEGORIES_LABEL}</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="form-grid">
+              <label className="form-field">
+                Cantidad mínima
+                <input
+                  type="number" inputMode="numeric"
+                  min="1"
+                  value={draft.minQty}
+                  onChange={(e) => setDraft((d) => ({ ...d, minQty: e.target.value }))}
+                  required
+                  autoFocus
+                />
+              </label>
+              <label className="form-field">
+                Cantidad máxima (opcional)
+                <input
+                  type="number" inputMode="numeric"
+                  min="1"
+                  placeholder="Sin límite"
+                  value={draft.maxQty}
+                  onChange={(e) => setDraft((d) => ({ ...d, maxQty: e.target.value }))}
+                />
+              </label>
+            </div>
+            <label className="form-field">
+              Precio por unidad
+              <input
+                type="number" inputMode="decimal"
+                step="0.01"
+                min="0"
+                value={draft.pricePerUnit}
+                onChange={(e) => setDraft((d) => ({ ...d, pricePerUnit: e.target.value }))}
+                required
+              />
+            </label>
             <label
               className="filter-check-pill"
               title="Si lo dejas sin marcar, se elige automáticamente según las ventas reales."
@@ -241,11 +295,17 @@ export default function Wholesale() {
               />
               <span>{draft.isFeatured ? 'Más elegido' : 'Automático'}</span>
             </label>
-            <button type="submit" className="btn btn--primary btn--sm" disabled={creating}>
-              {creating ? 'Guardando…' : '+ Agregar rango'}
-            </button>
+            {error && <p className="form-error">{error}</p>}
+            <div className="form-actions">
+              <button type="button" className="btn btn--ghost" onClick={() => setShowCreateModal(false)} disabled={creating}>
+                Cancelar
+              </button>
+              <button type="submit" className="btn btn--accent" disabled={creating}>
+                {creating ? 'Guardando…' : '+ Agregar rango'}
+              </button>
+            </div>
           </form>
-        </div>
+        </Modal>
       )}
 
       {editingTier && (
