@@ -725,9 +725,14 @@ function OrderCard({
   ): { url: string; errorKey: string } | null {
     if (snapshotUrl && !brokenImageKeys.has(key)) return { url: snapshotUrl, errorKey: key }
     const product = productId != null ? (products ?? []).find((p) => p.id === productId) : undefined
+    // Same source productGallery itself reaches for first — a product
+    // whose own images[] gallery has entries but whose main_image_url
+    // field is still blank/stale (an old sync gap) still has a real cover
+    // photo to show here, same as the lightbox already finds.
+    const fallbackUrl = product ? productGallery(product)[0]?.url : undefined
     const fallbackKey = `${key}-fallback`
-    if (product?.main_image_url && !brokenImageKeys.has(fallbackKey)) {
-      return { url: product.main_image_url, errorKey: fallbackKey }
+    if (fallbackUrl && !brokenImageKeys.has(fallbackKey)) {
+      return { url: fallbackUrl, errorKey: fallbackKey }
     }
     return null
   }
