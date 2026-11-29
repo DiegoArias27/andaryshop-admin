@@ -11,6 +11,7 @@ import {
   AwardIcon,
   BellIcon,
   CartIcon,
+  ChartIcon,
   ChevronRightIcon,
   CloseIcon,
   HistoryIcon,
@@ -32,6 +33,7 @@ const navGroups = [
   {
     label: 'Catálogo',
     items: [
+      { to: '/dashboard', label: 'Dashboard', icon: <ChartIcon style={{ color: 'var(--red)' }} /> },
       { to: '/productos', label: 'Productos', icon: <PackageIcon style={{ color: 'var(--blue)' }} /> },
       { to: '/categorias', label: 'Categorías', icon: <TagIcon style={{ color: 'var(--pink)' }} /> },
       { to: '/marcas', label: 'Marcas', icon: <AwardIcon style={{ color: 'var(--amber)' }} /> },

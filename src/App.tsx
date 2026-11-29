@@ -8,6 +8,7 @@ import { UploadQueueProvider } from './context/UploadQueueContext'
 import { useAuth } from './hooks/useAuth'
 import AdminLayout from './components/layout/AdminLayout'
 import Login from './pages/Login'
+import Dashboard from './pages/Dashboard'
 import ProductsList from './pages/ProductsList'
 import ProductEditor from './pages/ProductEditor'
 import Categories from './pages/Categories'
@@ -62,7 +63,8 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       >
-        <Route path="/" element={<Navigate to="/productos" replace />} />
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/productos" element={<ProductsList />} />
         <Route path="/productos/nuevo" element={<ProductEditorRoute />} />
         <Route path="/productos/:id" element={<ProductEditorRoute />} />
@@ -79,7 +81,7 @@ function AppRoutes() {
         <Route path="/reabastecimientos" element={<RestockHistory />} />
         <Route path="/configuracion" element={<Settings />} />
         <Route path="/notificaciones" element={<NotificationsHistory />} />
-        <Route path="*" element={<Navigate to="/productos" replace />} />
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Route>
     </Routes>
   )
