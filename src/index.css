@@ -3378,13 +3378,14 @@ img {
   position: sticky;
   bottom: 16px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   margin-top: 12px;
   padding: 10px 14px;
   background: var(--black);
   color: var(--white);
-  border-radius: 999px;
+  border-radius: 20px;
   box-shadow: 0 10px 30px rgba(13, 13, 13, 0.25);
   font-size: 16px;
   font-weight: 600;
@@ -4822,11 +4823,12 @@ img {
 
 .specific-product-picker__mode {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
 .specific-product-picker__mode-btn {
-  flex: 1;
+  flex: 1 1 140px;
   padding: 6px 10px;
   border: 1px solid var(--gray-200);
   border-radius: 8px;

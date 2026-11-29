@@ -603,9 +603,8 @@ function CollectionForm({
       )}
       {draft.pricingMode === 'none' && draft.allowAddAllToCart && (
         <p className="page-block__hint">
-          Añade de un click un producto (talla/color disponible) de cada artículo agregado en "Gestionar productos"
-          de esta colección. Úsalo solo en paquetes curados con artículos específicos (ej. "Outfit de verano"), no en
-          vitrinas generales como "Lo más nuevo".
+          Agrega un producto de cada artículo de la colección con un clic. Úsalo en paquetes curados (ej. "Outfit de
+          verano"), no en vitrinas generales.
         </p>
       )}
 
@@ -696,10 +695,9 @@ function CollectionForm({
           </label>
           <p className="page-block__hint">
             {draft.wholesaleAnyProduct
-              ? 'No necesitas agregar productos a mano en "Gestionar productos" — cuentan todos los que ya existan (y los que agregues después) en el alcance elegido arriba.'
-              : 'Solo cuentan los productos que agregues manualmente a esta colección en "Gestionar productos".'}{' '}
-            El precio por unidad se calcula automáticamente según los rangos de la tabla de Mayoreo de esa categoría,
-            aplicados sobre la cantidad total que el cliente junte, sin importar qué productos mezcle.
+              ? 'Cuentan todos los productos del alcance elegido, sin agregarlos a mano.'
+              : 'Solo cuentan los que agregues en "Gestionar productos".'}{' '}
+            Precio según los rangos de Mayoreo de esa categoría.
           </p>
         </div>
       )}
@@ -707,11 +705,8 @@ function CollectionForm({
       {draft.pricingMode === 'combo' && (
         <div className="combo-parts">
           <p className="page-block__hint">
-            Define una o más variantes del paquete combinado, cada una con su propio precio total y sus propias
-            categorías. Con una sola variante, el cliente ve los productos directo; con dos o más, elige primero
-            entre tarjetas de variante (como en Mayoreo), por ejemplo "2 Playeras + 2 Gorras — $1380" y "3 Playeras
-            + 3 Gorras — $1970". Marca "Es regalo" para las piezas que van gratis una vez completado el resto de
-            esa variante.
+            Una o más variantes, cada una con su propio precio y categorías. Con dos o más, el cliente elige primero
+            entre tarjetas (ej. "2 Playeras + 2 Gorras — $1380"). "Es regalo" marca las piezas gratis de esa variante.
           </p>
 
           {draft.comboTiers.map((tier, tierIndex) => (
@@ -761,11 +756,8 @@ function CollectionForm({
       {draft.pricingMode === 'bundle' && (
         <div className="combo-parts">
           <p className="page-block__hint">
-            Opcional: agrega categorías con su propia cantidad y precio para armar rangos, como en Mayoreo (ej.
-            "Gorras — 2 unidades por $800" y "Gorras — 3 unidades por $1000"). Si solo agregas una categoría, el
-            cliente verá directo los productos de esa categoría, sin pantalla de selección de rango. Si no agregas
-            ninguna fila, se usa el precio de paquete fijo definido arriba. Marca "Es regalo" para que, dentro de esa
-            cantidad, esa pieza sea gratis.
+            Opcional: categorías con su propia cantidad/precio para armar rangos (ej. "Gorras — 2 por $800"). Sin
+            ninguna fila, se usa el precio fijo de arriba. "Es regalo" marca esa pieza como gratis dentro de la cantidad.
           </p>
 
           {draft.parts.map((part) => (
@@ -789,10 +781,8 @@ function CollectionForm({
       {draft.pricingMode === 'unit' && (
         <div className="combo-parts">
           <p className="page-block__hint">
-            Opcional: limita qué categorías o productos específicos cuentan para este paquete — la cantidad total ya
-            se definió arriba, así que no se repite aquí. Si no agregas ninguna fila, cualquier producto que agregues
-            manualmente en "Gestionar productos" cuenta normalmente. Marca "Es regalo" para que, dentro de esa
-            cantidad total, esa pieza sea gratis.
+            Opcional: limita qué categorías o productos cuentan (la cantidad ya se definió arriba). Sin ninguna fila,
+            cualquier producto agregado cuenta normalmente. "Es regalo" marca esa pieza como gratis.
           </p>
 
           {draft.parts.map((part) => (
