@@ -315,6 +315,7 @@ export const api = {
     return request<OrdersResponse>(`/orders${qs ? `?${qs}` : ''}`)
   },
   getOrder: (id: number) => request<Order>(`/orders/${id}`),
+  getOrderAllTimeStats: () => request<{ revenue: number; itemsSold: number }>('/orders/stats/all-time'),
   updateOrder: (id: number, data: OrderUpdateInput) =>
     request<Order>(`/orders/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   updateOrderPhone: (id: number, phone: string | null) =>

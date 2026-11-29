@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
-import type { Product } from '../api/types'
+import type { Category, Product } from '../api/types'
 import { useAppSettings } from '../hooks/useAppSettings'
 import ImageLightbox, { type LightboxImage } from '../components/ImageLightbox'
 import { productGallery } from '../utils/productGallery'
+import { formatPrice } from '../utils/currency'
 import CardListSkeleton from '../components/CardListSkeleton'
-import { PackageIcon, WarningIcon, NoStockIcon, LayersIcon } from '../components/icons'
+import { PackageIcon, WarningIcon, NoStockIcon, LayersIcon, CartIcon, CashIcon } from '../components/icons'
+import { STATE_KEY, NO_BRAND_VALUE, type PersistedListState } from './ProductsList'
 
 function totalStockOf(p: Product): number {
   return p.variants.reduce((sum, v) => sum + v.stock, 0)
@@ -14,16 +16,19 @@ function totalStockOf(p: Product): number {
 
 interface RankedItem {
   key: string
-  href?: string
   label: string
   value: number
   images?: LightboxImage[]
   thumbUrl?: string | null
+  onClick?: () => void
 }
 
 /** A single-hue ranked bar list — every row is the same color, only the bar
  * LENGTH encodes magnitude, and the entity's own name is the identity (not
- * a color), so there's no categorical palette to coordinate here. */
+ * a color), so there's no categorical palette to coordinate here. A row
+ * with an onClick is itself the click target (not just its label) — a div,
+ * not a button, since it can also hold a real nested button (the thumbnail,
+ * when there is one) that stops its own click from bubbling up to the row. */
 function RankedBarList({
   items,
   valueLabel,
@@ -37,16 +42,35 @@ function RankedBarList({
 }) {
   if (items.length === 0) return <p className="state-msg">{emptyMessage}</p>
   const max = Math.max(1, ...items.map((i) => i.value))
+
+  function handleRowKeyDown(e: ReactKeyboardEvent, onClick?: () => void) {
+    if (!onClick) return
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      onClick()
+    }
+  }
+
   return (
     <div className="ranked-bars">
       {items.map((item) => (
-        <div key={item.key} className="ranked-bars__row">
+        <div
+          key={item.key}
+          className={`ranked-bars__row ${item.onClick ? 'ranked-bars__row--clickable' : ''}`}
+          role={item.onClick ? 'button' : undefined}
+          tabIndex={item.onClick ? 0 : undefined}
+          onClick={item.onClick}
+          onKeyDown={(e) => handleRowKeyDown(e, item.onClick)}
+        >
           {item.thumbUrl !== undefined &&
             (item.thumbUrl ? (
               <button
                 type="button"
                 className="ranked-bars__thumb-btn"
-                onClick={() => item.images && onViewImage?.(item.images)}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (item.images) onViewImage?.(item.images)
+                }}
                 aria-label="Ver imagen en grande"
               >
                 <img src={item.thumbUrl} alt="" className="ranked-bars__thumb" />
@@ -54,13 +78,7 @@ function RankedBarList({
             ) : (
               <div className="ranked-bars__thumb ranked-bars__thumb--empty" />
             ))}
-          {item.href ? (
-            <Link to={item.href} className="ranked-bars__label">
-              {item.label}
-            </Link>
-          ) : (
-            <span className="ranked-bars__label">{item.label}</span>
-          )}
+          <span className="ranked-bars__label">{item.label}</span>
           <div className="ranked-bars__track">
             <div className="ranked-bars__fill" style={{ width: `${(item.value / max) * 100}%` }} />
           </div>
@@ -74,13 +92,21 @@ function RankedBarList({
 /** The store's own at-a-glance overview — stock and sales standing, pulled
  * fresh from the same data Productos/Ventas already expose (no new
  * endpoint besides the sold-counts one Productos' own "Vendidas" column
- * already added). */
+ * already added, plus one small all-time revenue/units total). */
 export default function Dashboard() {
+  const navigate = useNavigate()
   const [products, setProducts] = useState<Product[] | null>(null)
+  const [categories, setCategories] = useState<Category[]>([])
   const [salesCounts, setSalesCounts] = useState<Map<number, number>>(new Map())
+  const [allTimeStats, setAllTimeStats] = useState<{ revenue: number; itemsSold: number } | null>(null)
   const [viewerImages, setViewerImages] = useState<LightboxImage[] | null>(null)
   const settings = useAppSettings()
   const lowStockThreshold = settings?.low_stock_threshold ?? 5
+
+  // Which category "Stock por marca" is scoped to — defaults to Playeras
+  // once categories load (falling back to the first one if this shop has
+  // none called that), switchable to any other from there.
+  const [stockCategorySlug, setStockCategorySlug] = useState<string | null>(null)
 
   useEffect(() => {
     let ignore = false
@@ -93,15 +119,54 @@ export default function Dashboard() {
         if (!ignore) setProducts([])
       })
     api
+      .getCategories()
+      .then((data) => {
+        if (!ignore) setCategories(data)
+      })
+      .catch(() => {})
+    // Its own separate calls, failing silently — one missing stat is a much
+    // smaller problem than blocking the whole page on it.
+    api
       .getProductSalesCounts()
       .then((rows) => {
         if (!ignore) setSalesCounts(new Map(rows.map((r) => [r.productId, r.sold])))
+      })
+      .catch(() => {})
+    api
+      .getOrderAllTimeStats()
+      .then((data) => {
+        if (!ignore) setAllTimeStats(data)
       })
       .catch(() => {})
     return () => {
       ignore = true
     }
   }, [])
+
+  useEffect(() => {
+    if (stockCategorySlug !== null || categories.length === 0) return
+    const playeras = categories.find((c) => c.slug === 'playeras')
+    setStockCategorySlug(playeras?.slug ?? categories[0].slug)
+  }, [categories, stockCategorySlug])
+
+  // Writes a fresh (partial) filter state for Productos' own page to pick
+  // up on its next mount — the same sessionStorage key it already persists
+  // itself to, so a stat's link lands with EXACTLY that filter applied and
+  // everything else reset, instead of merging into whatever was left over
+  // from a previous visit there.
+  function goToProducts(filter: Partial<PersistedListState>) {
+    try {
+      sessionStorage.setItem(STATE_KEY, JSON.stringify(filter))
+    } catch {
+      // Private browsing / storage disabled — still navigates, just lands
+      // on the plain unfiltered list instead.
+    }
+    navigate('/productos')
+  }
+
+  function brandFilterValue(brandId: number | null): string {
+    return brandId == null ? NO_BRAND_VALUE : String(brandId)
+  }
 
   const activeProducts = useMemo(() => (products ?? []).filter((p) => p.is_active), [products])
 
@@ -115,35 +180,60 @@ export default function Dashboard() {
       }).length,
     [activeProducts, lowStockThreshold]
   )
+  const totalUnitsSold = useMemo(() => {
+    let sum = 0
+    for (const v of salesCounts.values()) sum += v
+    return sum
+  }, [salesCounts])
 
-  // The main ask — stock of Playeras specifically, grouped by brand, so an
-  // admin can see at a glance which brand needs restocking first.
-  const playeraStockByBrand = useMemo(() => {
-    const map = new Map<string, number>()
+  // The main ask — stock of a given category (Playeras by default),
+  // grouped by brand, so an admin can see at a glance which brand needs
+  // restocking first. Each row remembers its own brand_id (not just its
+  // display name) so clicking it can deep-link Productos by the real id.
+  const stockByBrand = useMemo(() => {
+    if (!stockCategorySlug) return []
+    const categoryId = categories.find((c) => c.slug === stockCategorySlug)?.id ?? null
+    const map = new Map<string, { value: number; brandId: number | null }>()
     for (const p of activeProducts) {
-      if (p.category_slug !== 'playeras') continue
+      if (p.category_slug !== stockCategorySlug) continue
       const brand = p.brand_name ?? 'Sin marca'
-      map.set(brand, (map.get(brand) ?? 0) + totalStockOf(p))
+      const entry = map.get(brand) ?? { value: 0, brandId: p.brand_id }
+      entry.value += totalStockOf(p)
+      map.set(brand, entry)
     }
     return [...map.entries()]
-      .map(([label, value]) => ({ key: label, label, value }))
+      .map(([label, { value, brandId }]) => ({
+        key: label,
+        label,
+        value,
+        onClick: () => goToProducts({ categoryId: categoryId != null ? String(categoryId) : '', brandId: brandFilterValue(brandId) }),
+      }))
       .sort((a, b) => b.value - a.value)
-  }, [activeProducts])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeProducts, stockCategorySlug, categories])
 
   // All-time confirmed, non-gift units sold (from salesCounts), rolled up
-  // by brand across the whole catalog — not just Playeras, since a brand
-  // can span several categories.
+  // by brand across the whole catalog — not just one category, since a
+  // brand can span several. Clicking filters Productos by brand alone.
   const soldByBrand = useMemo(() => {
-    const map = new Map<string, number>()
+    const map = new Map<string, { value: number; brandId: number | null }>()
     for (const p of products ?? []) {
       const sold = salesCounts.get(p.id) ?? 0
       if (sold === 0) continue
       const brand = p.brand_name ?? 'Sin marca'
-      map.set(brand, (map.get(brand) ?? 0) + sold)
+      const entry = map.get(brand) ?? { value: 0, brandId: p.brand_id }
+      entry.value += sold
+      map.set(brand, entry)
     }
     return [...map.entries()]
-      .map(([label, value]) => ({ key: label, label, value }))
+      .map(([label, { value, brandId }]) => ({
+        key: label,
+        label,
+        value,
+        onClick: () => goToProducts({ brandId: brandFilterValue(brandId) }),
+      }))
       .sort((a, b) => b.value - a.value)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [products, salesCounts])
 
   const topModels = useMemo(() => {
@@ -154,13 +244,13 @@ export default function Dashboard() {
       .slice(0, 10)
       .map(({ product: p, sold }) => ({
         key: String(p.id),
-        href: `/productos/${p.id}`,
         label: p.name,
         value: sold,
         images: productGallery(p),
         thumbUrl: productGallery(p)[0]?.url ?? null,
+        onClick: () => navigate(`/productos/${p.id}`),
       }))
-  }, [products, salesCounts])
+  }, [products, salesCounts, navigate])
 
   const loading = products === null
 
@@ -173,34 +263,58 @@ export default function Dashboard() {
       ) : (
         <>
           <div className="dashboard-kpis">
-            <div className="dashboard-kpi">
+            <button type="button" className="dashboard-kpi" onClick={() => goToProducts({})}>
               <PackageIcon className="dashboard-kpi__icon" style={{ color: 'var(--blue)' }} />
               <span className="dashboard-kpi__value">{activeProducts.length}</span>
               <span className="dashboard-kpi__label">Productos activos</span>
-            </div>
-            <div className="dashboard-kpi">
+            </button>
+            <button type="button" className="dashboard-kpi" onClick={() => goToProducts({})}>
               <LayersIcon className="dashboard-kpi__icon" style={{ color: 'var(--green)' }} />
               <span className="dashboard-kpi__value">{totalStockUnits}</span>
               <span className="dashboard-kpi__label">Unidades en stock</span>
-            </div>
-            <div className="dashboard-kpi">
+            </button>
+            <button type="button" className="dashboard-kpi" onClick={() => goToProducts({ onlyLowStock: true })}>
               <WarningIcon className="dashboard-kpi__icon" style={{ color: 'var(--amber)' }} />
               <span className="dashboard-kpi__value">{lowStockCount}</span>
               <span className="dashboard-kpi__label">Con bajo stock</span>
-            </div>
-            <div className="dashboard-kpi">
+            </button>
+            <button type="button" className="dashboard-kpi" onClick={() => goToProducts({ onlyOutOfStock: true })}>
               <NoStockIcon className="dashboard-kpi__icon" style={{ color: 'var(--red)' }} />
               <span className="dashboard-kpi__value">{outOfStockCount}</span>
               <span className="dashboard-kpi__label">Agotados</span>
+            </button>
+            <div className="dashboard-kpi">
+              <CartIcon className="dashboard-kpi__icon" style={{ color: 'var(--pink)' }} />
+              <span className="dashboard-kpi__value">{totalUnitsSold}</span>
+              <span className="dashboard-kpi__label">Productos vendidos</span>
+            </div>
+            <div className="dashboard-kpi">
+              <CashIcon className="dashboard-kpi__icon" style={{ color: 'var(--black)' }} />
+              <span className="dashboard-kpi__value">{allTimeStats ? formatPrice(allTimeStats.revenue) : '—'}</span>
+              <span className="dashboard-kpi__label">Total vendido</span>
             </div>
           </div>
 
           <div className="card">
-            <h2>Stock de Playeras por marca</h2>
+            <h2>Stock por marca</h2>
+            {categories.length > 0 && (
+              <div className="products-toolbar__checks">
+                {categories.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={`filter-check-pill ${stockCategorySlug === c.slug ? 'filter-check-pill--active' : ''}`}
+                    onClick={() => setStockCategorySlug(c.slug)}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            )}
             <RankedBarList
-              items={playeraStockByBrand}
+              items={stockByBrand}
               valueLabel={(v) => `${v} u.`}
-              emptyMessage="Aún no hay playeras activas con stock."
+              emptyMessage="Aún no hay productos activos con stock en esta categoría."
             />
           </div>
 

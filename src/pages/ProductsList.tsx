@@ -30,7 +30,9 @@ function totalStockOf(p: Product): number {
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Unitalla'] as const
 // Distinct from '' ("Todas las marcas" — no filter at all), so the brand
 // select can ALSO filter to specifically the products with no brand set.
-const NO_BRAND_VALUE = '__none__'
+// Exported — Dashboard's own "stock por marca"/"marca más vendida" links
+// need this exact sentinel to deep-link into a "Sin marca" filter here.
+export const NO_BRAND_VALUE = '__none__'
 
 /** Shown both above and below the table — with a long list, paging from
  * the top shouldn't require scrolling all the way down first. */
@@ -69,16 +71,21 @@ function PaginationBar({
   )
 }
 
-const STATE_KEY = 'andary-products-list-state'
+// Exported — Dashboard writes a fresh (partial) state here before
+// navigating, the same way this page's own filters already persist
+// themselves, so following a stat's link lands with that exact filter
+// applied instead of needing a URL-param scheme of its own.
+export const STATE_KEY = 'andary-products-list-state'
 const SCROLL_KEY = 'andary-products-list-scroll'
 
-interface PersistedListState {
+export interface PersistedListState {
   page: number
   search: string
   categoryId: string
   brandId: string
   sizeFilter: string
   neckTypeFilter: NeckType | ''
+  colorFilter: string
   onlyNew: boolean
   onlyBestseller: boolean
   onlyDiscounted: boolean
@@ -134,6 +141,7 @@ export default function ProductsList() {
   const [brandId, setBrandId] = useState(initialState.brandId ?? '')
   const [sizeFilter, setSizeFilter] = useState(initialState.sizeFilter ?? '')
   const [neckTypeFilter, setNeckTypeFilter] = useState<NeckType | ''>(initialState.neckTypeFilter ?? '')
+  const [colorFilter, setColorFilter] = useState(initialState.colorFilter ?? '')
   const [onlyNew, setOnlyNew] = useState(initialState.onlyNew ?? false)
   const [onlyBestseller, setOnlyBestseller] = useState(initialState.onlyBestseller ?? false)
   const [onlyDiscounted, setOnlyDiscounted] = useState(initialState.onlyDiscounted ?? false)
@@ -188,6 +196,7 @@ export default function ProductsList() {
         brandId,
         sizeFilter,
         neckTypeFilter,
+        colorFilter,
         onlyNew,
         onlyBestseller,
         onlyDiscounted,
@@ -206,6 +215,7 @@ export default function ProductsList() {
     brandId,
     sizeFilter,
     neckTypeFilter,
+    colorFilter,
     onlyNew,
     onlyBestseller,
     onlyDiscounted,
@@ -416,6 +426,7 @@ export default function ProductsList() {
       }
       if (sizeFilter && !p.variants.some((v) => v.size === sizeFilter)) return false
       if (neckTypeFilter && p.neck_type !== neckTypeFilter) return false
+      if (colorFilter && !p.variants.some((v) => v.color_name === colorFilter)) return false
       if (onlyNew && !p.is_new) return false
       if (onlyBestseller && !p.is_bestseller) return false
       if (onlyDiscounted && getProductPriceInfo(p).type !== 'discount') return false
@@ -435,6 +446,7 @@ export default function ProductsList() {
     brandId,
     sizeFilter,
     neckTypeFilter,
+    colorFilter,
     onlyNew,
     onlyBestseller,
     onlyDiscounted,
@@ -478,6 +490,22 @@ export default function ProductsList() {
     setPage(1)
   }
 
+  function handleColorChange(value: string) {
+    setColorFilter(value)
+    setPage(1)
+  }
+
+  // Keyed by name alone (not hex+name) — two variants named the same (even
+  // at a slightly different hex) are one color as far as this filter is
+  // concerned.
+  const colorOptions = useMemo(() => {
+    const seen = new Map<string, string>()
+    for (const p of products) {
+      for (const v of p.variants) seen.set(v.color_name.toLowerCase(), v.color_name)
+    }
+    return [...seen.values()].sort((a, b) => a.localeCompare(b))
+  }, [products])
+
   // Click-to-toggle, same as the per-product switch in ProductEditor —
   // clicking the already-active one clears it back to "todas."
   function handleNeckTypeChange(value: NeckType) {
@@ -496,6 +524,7 @@ export default function ProductsList() {
     !!brandId ||
     !!sizeFilter ||
     !!neckTypeFilter ||
+    !!colorFilter ||
     onlyNew ||
     onlyBestseller ||
     onlyDiscounted ||
@@ -508,6 +537,7 @@ export default function ProductsList() {
     setBrandId('')
     setSizeFilter('')
     setNeckTypeFilter('')
+    setColorFilter('')
     setOnlyNew(false)
     setOnlyBestseller(false)
     setOnlyDiscounted(false)
@@ -564,6 +594,14 @@ export default function ProductsList() {
           {SIZES.map((s) => (
             <option key={s} value={s}>
               {s}
+            </option>
+          ))}
+        </select>
+        <select className="category-select" value={colorFilter} onChange={(e) => handleColorChange(e.target.value)}>
+          <option value="">Todos los colores</option>
+          {colorOptions.map((c) => (
+            <option key={c} value={c}>
+              {c}
             </option>
           ))}
         </select>

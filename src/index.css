@@ -7038,11 +7038,24 @@ img {
 .dashboard-kpi {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 4px;
+  width: 100%;
   background: var(--white);
   border: 1px solid var(--gray-200);
   border-radius: 12px;
   padding: 16px;
+  font-family: inherit;
+  text-align: left;
+}
+
+button.dashboard-kpi {
+  cursor: pointer;
+}
+
+button.dashboard-kpi:hover {
+  border-color: var(--gray-400);
+  background: var(--gray-50);
 }
 
 .dashboard-kpi__icon {
@@ -7084,6 +7097,17 @@ img {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.ranked-bars__row--clickable {
+  cursor: pointer;
+  border-radius: 8px;
+  margin: -4px -6px;
+  padding: 4px 6px;
+}
+
+.ranked-bars__row--clickable:hover {
+  background: var(--gray-50);
 }
 
 .ranked-bars__thumb-btn {
