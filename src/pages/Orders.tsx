@@ -491,7 +491,10 @@ function OrderCard({
   // new photo, or lost it entirely), the URL 404s. Tracked per key so one
   // broken snapshot falls back to the plain placeholder instead of showing
   // the browser's own broken-image glyph, without hiding every OTHER
-  // item's photo in the same order.
+  // item's photo in the same order. The thumbnail itself still stays
+  // clickable either way — galleryForItem below falls through to the live
+  // product's CURRENT photos when it can find one by product_id, which is
+  // often still there even though this exact snapshot isn't.
   const [brokenImageKeys, setBrokenImageKeys] = useState<Set<string>>(new Set())
   function markImageBroken(key: string) {
     setBrokenImageKeys((prev) => (prev.has(key) ? prev : new Set(prev).add(key)))
@@ -824,14 +827,18 @@ function OrderCard({
               <ul className="order-card__items">
                 {group.items.map((item) => (
                   <li key={item.id} className="order-card__item">
-                    {item.main_image_url && !brokenImageKeys.has(`item-${item.id}`) ? (
+                    {item.main_image_url ? (
                       <button
                         type="button"
                         className="order-card__item-thumb-btn"
                         onClick={() => setViewerImages(galleryForItem(item.product_id, item.main_image_url, item.product_name))}
                         aria-label="Ver imagen en grande"
                       >
-                        <img src={item.main_image_url} alt="" onError={() => markImageBroken(`item-${item.id}`)} />
+                        {brokenImageKeys.has(`item-${item.id}`) ? (
+                          <div className="order-card__item-thumb" />
+                        ) : (
+                          <img src={item.main_image_url} alt="" onError={() => markImageBroken(`item-${item.id}`)} />
+                        )}
                       </button>
                     ) : (
                       <div className="order-card__item-thumb" />
@@ -996,19 +1003,23 @@ function OrderCard({
                   return (
                   <tr key={idx}>
                     <td className="admin-table__cell--media">
-                      {item.mainImageUrl && !brokenImageKeys.has(`draft-${idx}`) ? (
+                      {item.mainImageUrl ? (
                         <button
                           type="button"
                           className="order-card__item-thumb-btn"
                           onClick={() => setViewerImages(galleryForItem(item.productId, item.mainImageUrl, item.productName))}
                           aria-label="Ver imagen en grande"
                         >
-                          <img
-                            src={item.mainImageUrl}
-                            alt=""
-                            className="admin-table__thumb"
-                            onError={() => markImageBroken(`draft-${idx}`)}
-                          />
+                          {brokenImageKeys.has(`draft-${idx}`) ? (
+                            <div className="admin-table__thumb admin-table__thumb--empty" />
+                          ) : (
+                            <img
+                              src={item.mainImageUrl}
+                              alt=""
+                              className="admin-table__thumb"
+                              onError={() => markImageBroken(`draft-${idx}`)}
+                            />
+                          )}
                         </button>
                       ) : (
                         <div className="admin-table__thumb admin-table__thumb--empty" />
