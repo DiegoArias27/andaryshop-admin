@@ -341,11 +341,10 @@ function CollectionForm({
   function updatePart(key: string, changes: Partial<PartDraft>) {
     setDraft((d) => ({
       ...d,
-      // Mirrors Wholesale's own exclusivity — only one priced part can be
-      // "Más elegido" at a time, so checking one clears every other.
-      parts: d.parts.map((p) =>
-        p.key === key ? { ...p, ...changes } : changes.isFeatured ? { ...p, isFeatured: false } : p
-      ),
+      // Several priced parts can be "Más elegido" at once — unlike
+      // Wholesale's own tiers, a package can reasonably want more than one
+      // tier to stand out.
+      parts: d.parts.map((p) => (p.key === key ? { ...p, ...changes } : p)),
     }))
   }
 
