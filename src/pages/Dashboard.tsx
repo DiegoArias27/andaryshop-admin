@@ -107,6 +107,11 @@ export default function Dashboard() {
   // once categories load (falling back to the first one if this shop has
   // none called that), switchable to any other from there.
   const [stockCategorySlug, setStockCategorySlug] = useState<string | null>(null)
+  // Same idea for "Marca más vendida", but null means "todas" here (its own
+  // extra option alongside the real categories) — that broader, all-
+  // categories ranking is the more useful default for "which brand sells
+  // best overall", with a specific category as an optional narrowing.
+  const [soldCategorySlug, setSoldCategorySlug] = useState<string | null>(null)
 
   useEffect(() => {
     let ignore = false
@@ -213,11 +218,15 @@ export default function Dashboard() {
   }, [activeProducts, stockCategorySlug, categories])
 
   // All-time confirmed, non-gift units sold (from salesCounts), rolled up
-  // by brand across the whole catalog — not just one category, since a
-  // brand can span several. Clicking filters Productos by brand alone.
+  // by brand — across the whole catalog by default (soldCategorySlug ===
+  // null), or narrowed to one category via the same pill switch as "Stock
+  // por marca". Clicking filters Productos by brand (plus that category,
+  // when one is chosen).
   const soldByBrand = useMemo(() => {
+    const categoryId = soldCategorySlug ? categories.find((c) => c.slug === soldCategorySlug)?.id ?? null : null
     const map = new Map<string, { value: number; brandId: number | null }>()
     for (const p of products ?? []) {
+      if (soldCategorySlug && p.category_slug !== soldCategorySlug) continue
       const sold = salesCounts.get(p.id) ?? 0
       if (sold === 0) continue
       const brand = p.brand_name ?? 'Sin marca'
@@ -230,11 +239,15 @@ export default function Dashboard() {
         key: label,
         label,
         value,
-        onClick: () => goToProducts({ brandId: brandFilterValue(brandId) }),
+        onClick: () =>
+          goToProducts({
+            categoryId: categoryId != null ? String(categoryId) : '',
+            brandId: brandFilterValue(brandId),
+          }),
       }))
       .sort((a, b) => b.value - a.value)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [products, salesCounts])
+  }, [products, salesCounts, soldCategorySlug, categories])
 
   const topModels = useMemo(() => {
     return (products ?? [])
@@ -321,6 +334,27 @@ export default function Dashboard() {
           <div className="dashboard-grid">
             <div className="card">
               <h2>Marca más vendida</h2>
+              {categories.length > 0 && (
+                <div className="products-toolbar__checks">
+                  <button
+                    type="button"
+                    className={`filter-check-pill ${soldCategorySlug === null ? 'filter-check-pill--active' : ''}`}
+                    onClick={() => setSoldCategorySlug(null)}
+                  >
+                    Todas
+                  </button>
+                  {categories.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={`filter-check-pill ${soldCategorySlug === c.slug ? 'filter-check-pill--active' : ''}`}
+                      onClick={() => setSoldCategorySlug(c.slug)}
+                    >
+                      {c.name}
+                    </button>
+                  ))}
+                </div>
+              )}
               <RankedBarList
                 items={soldByBrand}
                 valueLabel={(v) => `${v} vendidas`}
