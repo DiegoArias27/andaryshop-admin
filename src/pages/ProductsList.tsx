@@ -117,6 +117,12 @@ export default function ProductsList() {
   // the table's reached its full height) never overwrites the correct saved
   // value with that transient, too-short one.
   const restoringScrollRef = useRef(false)
+  // Explicit opt-out from the restore effect's retry loop below, for any
+  // intentional scroll action elsewhere (paging) that doesn't necessarily
+  // go through a wheel/touch/pointerdown event first (e.g. a keyboard-
+  // triggered click) — the loop checks this on every tick, so it stops for
+  // good the moment something else decides where the scroll should go.
+  const forceStopRestoreRef = useRef(false)
   // Filters/page/search all restore from sessionStorage regardless of how
   // this page was reached (same as a filter's own usual stickiness); only
   // the scroll position below is deliberately restored just on a real
@@ -295,7 +301,7 @@ export default function ProductsList() {
     restoringScrollRef.current = true
 
     function tick() {
-      if (cancelled || interrupted) return
+      if (cancelled || interrupted || forceStopRestoreRef.current) return
       window.scrollTo(0, y)
       const height = document.body.scrollHeight
       stableChecks = height === lastHeight ? stableChecks + 1 : 0
@@ -320,7 +326,16 @@ export default function ProductsList() {
 
   function handlePageChange(next: number) {
     setPage(next)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    forceStopRestoreRef.current = true
+    restoringScrollRef.current = false
+    // Instant, not smooth — an animated scroll competing with anything
+    // else that touches window.scrollY around the same moment (a
+    // wheel/touch gesture still settling, or the restore effect's own
+    // retry loop above if it's still mid-flight) can end up cancelled or
+    // fought to a standstill by the browser, which reads as "changes page
+    // but never scrolls up." A plain jump has nothing left to lose that
+    // fight.
+    window.scrollTo(0, 0)
   }
 
   async function handleDelete(id: number, name: string) {
