@@ -4,11 +4,10 @@ import type { Collection, Order, Product, ProductVariant, ReturnType } from '../
 import Modal from './Modal'
 import ImageLightbox, { type LightboxImage } from './ImageLightbox'
 import { productGallery } from '../utils/productGallery'
-import { SearchIcon } from './icons'
 import { useToast } from '../hooks/useToast'
 import { formatPrice } from '../utils/currency'
-import GiftPickerSkeleton from './GiftPickerSkeleton'
 import NumberField from './NumberField'
+import ProductVariantPicker from './ProductVariantPicker'
 
 /** A couple of .form-field-shaped bars for the brief gap before the real
  * form (product/type/reason fields) renders. */
@@ -36,85 +35,6 @@ function collectionMatchesProduct(collection: Collection, product: Product): boo
     return collection.bundle_parts.some((part) => !part.is_specific && part.category_id === product.category_id)
   }
   return false
-}
-
-/** A small inline search-and-pick panel for choosing the replacement
- * product + variant in an exchange — mirrors Orders.tsx's GiftProductPicker.
- * Row layout matches the "¿qué prenda cambiar?" picker above it (image +
- * name + stock/size options), including opening the full gallery on a
- * click on the photo. */
-function ReplacementPicker({
-  products,
-  onPick,
-  onCancel,
-  onViewImage,
-}: {
-  products: Product[] | null
-  onPick: (product: Product, variant: ProductVariant) => void
-  onCancel: () => void
-  onViewImage: (images: LightboxImage[]) => void
-}) {
-  const [search, setSearch] = useState('')
-
-  const term = search.trim().toLowerCase()
-  const filtered = (products ?? []).filter((p) => !term || p.name.toLowerCase().includes(term))
-
-  return (
-    <div className="gift-picker">
-      <div className="search-field">
-        <SearchIcon />
-        <input
-          placeholder="Buscar producto…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') e.currentTarget.blur()
-          }}
-          autoFocus
-        />
-      </div>
-      {!products && <GiftPickerSkeleton />}
-      <div className="exchange-item-picker">
-        {filtered.slice(0, 30).map((p) => (
-          <div key={p.id} className="exchange-item-picker__row">
-            {p.main_image_url ? (
-              <button
-                type="button"
-                className="exchange-item-picker__thumb-btn"
-                onClick={() => onViewImage(productGallery(p))}
-                aria-label="Ver imagen en grande"
-              >
-                <img src={p.main_image_url} alt="" className="exchange-item-picker__thumb" />
-              </button>
-            ) : (
-              <div className="exchange-item-picker__thumb exchange-item-picker__thumb--empty" />
-            )}
-            <span className="exchange-item-picker__info">
-              <strong>{p.name}</strong>
-              <div className="exchange-item-picker__variants">
-                {p.variants.map((v) => (
-                  <button
-                    key={v.id}
-                    type="button"
-                    className="btn btn--ghost btn--sm"
-                    disabled={v.stock <= 0}
-                    title={v.stock <= 0 ? 'Sin stock' : undefined}
-                    onClick={() => onPick(p, v)}
-                  >
-                    {v.size} / {v.color_name} ({v.stock})
-                  </button>
-                ))}
-              </div>
-            </span>
-          </div>
-        ))}
-        {products && filtered.length === 0 && <p className="state-msg">Ningún producto coincide.</p>}
-      </div>
-      <button type="button" className="btn btn--ghost btn--sm" onClick={onCancel}>
-        Cancelar
-      </button>
-    </div>
-  )
 }
 
 export default function ReturnModal({
@@ -416,7 +336,7 @@ export default function ReturnModal({
                         })()}
                     </>
                   ) : pickerIndex === i ? (
-                    <ReplacementPicker
+                    <ProductVariantPicker
                       products={products}
                       onPick={(product, variant) => {
                         setReplacements((prev) => prev.map((p, idx) => (idx === i ? { product, variant } : p)))

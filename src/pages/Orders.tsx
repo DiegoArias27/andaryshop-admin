@@ -20,10 +20,10 @@ import { QUICK_RANGE_LABELS, computeQuickRange, type QuickRange } from '../utils
 import { useToast } from '../hooks/useToast'
 import { useConfirm } from '../hooks/useConfirm'
 import CardListSkeleton from '../components/CardListSkeleton'
-import GiftPickerSkeleton from '../components/GiftPickerSkeleton'
 import ReturnModal from '../components/ReturnModal'
 import NumberField from '../components/NumberField'
 import Modal from '../components/Modal'
+import ProductVariantPicker from '../components/ProductVariantPicker'
 import ImageLightbox, { type LightboxImage } from '../components/ImageLightbox'
 import { productGallery } from '../utils/productGallery'
 import {
@@ -41,7 +41,6 @@ import {
   PackageIcon,
   PlusIcon,
   ScissorsIcon,
-  SearchIcon,
   TagIcon,
   TransferIcon,
   WhatsappIcon,
@@ -383,81 +382,6 @@ function draftItemFromOrderItem(i: OrderItem): OrderItemInput {
     isGift: !!i.is_gift,
     isPreorder: !!i.is_preorder,
   }
-}
-
-/** A small inline search-and-pick panel for "Añadir producto de regalo" —
- * picks a specific product + variant (so confirming the sale still deducts
- * its stock, same as any other line). */
-function GiftProductPicker({
-  products,
-  onPick,
-  onCancel,
-  onViewImage,
-}: {
-  products: Product[] | null
-  onPick: (product: Product, variant: ProductVariant) => void
-  onCancel: () => void
-  onViewImage: (images: LightboxImage[]) => void
-}) {
-  const [search, setSearch] = useState('')
-
-  const term = search.trim().toLowerCase()
-  const filtered = (products ?? []).filter((p) => !term || p.name.toLowerCase().includes(term))
-
-  return (
-    <div className="gift-picker">
-      <div className="search-field">
-        <SearchIcon />
-        <input
-          placeholder="Buscar producto…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') e.currentTarget.blur()
-          }}
-          autoFocus
-        />
-      </div>
-      {!products && <GiftPickerSkeleton />}
-      <div className="gift-picker__list">
-        {filtered.slice(0, 30).map((p) => (
-          <div key={p.id} className="gift-picker__product">
-            {p.main_image_url ? (
-              <button
-                type="button"
-                className="gift-picker__thumb-btn"
-                onClick={() => onViewImage(productGallery(p))}
-                aria-label="Ver imagen en grande"
-              >
-                <img src={p.main_image_url} alt="" />
-              </button>
-            ) : (
-              <div className="gift-picker__thumb" />
-            )}
-            <span className="gift-picker__name">{p.name}</span>
-            <div className="gift-picker__variants">
-              {p.variants.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  className="btn btn--ghost btn--sm"
-                  disabled={v.stock <= 0}
-                  title={v.stock <= 0 ? 'Sin stock' : undefined}
-                  onClick={() => onPick(p, v)}
-                >
-                  {v.size} / {v.color_name} ({v.stock})
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-        {products && filtered.length === 0 && <p className="state-msg">Ningún producto coincide.</p>}
-      </div>
-      <button type="button" className="btn btn--ghost btn--sm" onClick={onCancel}>
-        Cancelar
-      </button>
-    </div>
-  )
 }
 
 function OrderCard({
@@ -1094,14 +1018,14 @@ function OrderCard({
           </div>
 
           {showProductPicker ? (
-            <GiftProductPicker
+            <ProductVariantPicker
               products={products}
               onPick={(p, v) => addDraftProduct(p, v, false)}
               onCancel={() => setShowProductPicker(false)}
               onViewImage={setViewerImages}
             />
           ) : showGiftPicker ? (
-            <GiftProductPicker
+            <ProductVariantPicker
               products={products}
               onPick={(p, v) => addDraftProduct(p, v, true)}
               onCancel={() => setShowGiftPicker(false)}

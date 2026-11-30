@@ -3329,6 +3329,15 @@ img {
   border-color: var(--black);
 }
 
+.scanner-search__variant-chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.scanner-search__variant-chip:disabled:hover {
+  border-color: var(--gray-200);
+}
+
 .scanner-search__variant-chip--selected {
   border-color: var(--red);
   background: rgba(224, 18, 48, 0.08);
