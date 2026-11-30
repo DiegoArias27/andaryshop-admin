@@ -5,7 +5,7 @@ import ImageUploader from '../components/ImageUploader'
 import ImagePreview from '../components/ImagePreview'
 import ToggleSwitch from '../components/ToggleSwitch'
 import BannerEditor, { PROMO_DEVICE_RATIOS, seedBannerElements, imageSizeHint } from '../components/BannerEditor'
-import { DragHandleIcon } from '../components/icons'
+import { ChevronRightIcon, DragHandleIcon } from '../components/icons'
 import { useToast } from '../hooks/useToast'
 import { useConfirm } from '../hooks/useConfirm'
 
@@ -166,15 +166,28 @@ function PageOrderSection({
   onAdd: (entry: PageLayoutEntry) => void
 }) {
   const [showAdd, setShowAdd] = useState(false)
+  const [open, setOpen] = useState(true)
 
   return (
     <div className="card" style={{ marginTop: 24 }}>
-      <h2>{title}</h2>
-      <p className="page-block__hint">{hint}</p>
-
-      {changed && (
-        <div className="assigned-products__header">
-          <div className="variants-editor__edit-actions">
+      <div
+        className="editable-card__header collapsible-card__toggle"
+        role="button"
+        tabIndex={0}
+        onClick={() => setOpen((v) => !v)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            setOpen((v) => !v)
+          }
+        }}
+      >
+        <span className="collapsible-card__toggle-label">
+          <ChevronRightIcon className={`collapsible-card__chevron ${open ? 'collapsible-card__chevron--open' : ''}`} />
+          <h2>{title}</h2>
+        </span>
+        {changed && (
+          <div className="variants-editor__edit-actions" onClick={(e) => e.stopPropagation()}>
             <span className="variants-editor__dirty-hint">Cambios sin guardar</span>
             <button type="button" className="btn btn--ghost btn--sm" onClick={onCancel} disabled={saving}>
               Cancelar
@@ -183,62 +196,68 @@ function PageOrderSection({
               {saving ? 'Guardando…' : 'Guardar orden'}
             </button>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
-      <div className="banners-list">
-        {draft.map((entry, index) => (
-          <div
-            key={entryKey(entry)}
-            className={`banner-card ${dragIndex === index ? 'banner-card--dragging' : ''}`}
-            onDragOver={(e) => onDragOver(e, index)}
-          >
-            <span className="image-thumbs__handle" draggable onDragStart={() => onDragStart(index)} onDragEnd={onDragEnd}>
-              <DragHandleIcon />
-            </span>
-            <div className="banner-card__body">
-              <strong>{entryLabel(entry)}</strong>
-              <p>{entryTypeLabel(entry)}</p>
-            </div>
-            {entry.type !== 'category_showcase' && (
-              <div className="banner-card__actions">
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => onRemove(entry)}>
-                  Quitar
-                </button>
+      {open && (
+        <>
+          <p className="page-block__hint">{hint}</p>
+
+          <div className="banners-list">
+            {draft.map((entry, index) => (
+              <div
+                key={entryKey(entry)}
+                className={`banner-card ${dragIndex === index ? 'banner-card--dragging' : ''}`}
+                onDragOver={(e) => onDragOver(e, index)}
+              >
+                <span className="image-thumbs__handle" draggable onDragStart={() => onDragStart(index)} onDragEnd={onDragEnd}>
+                  <DragHandleIcon />
+                </span>
+                <div className="banner-card__body">
+                  <strong>{entryLabel(entry)}</strong>
+                  <p>{entryTypeLabel(entry)}</p>
+                </div>
+                {entry.type !== 'category_showcase' && (
+                  <div className="banner-card__actions">
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => onRemove(entry)}>
+                      Quitar
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+            {draft.length === 0 && <p className="state-msg">Nada configurado todavía — agrega algo abajo.</p>}
+          </div>
+
+          <div style={{ marginTop: 12 }}>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowAdd((v) => !v)} disabled={available.length === 0}>
+              {showAdd ? 'Cerrar' : '+ Agregar'}
+            </button>
+            {available.length === 0 && !showAdd && (
+              <span className="page-block__hint" style={{ marginLeft: 8 }}>
+                Ya está todo lo disponible agregado.
+              </span>
+            )}
+            {showAdd && (
+              <div className="collection-picker__checks" style={{ marginTop: 10 }}>
+                {available.map((entry) => (
+                  <button
+                    key={entryKey(entry)}
+                    type="button"
+                    className="chip-filter"
+                    onClick={() => {
+                      onAdd(entry)
+                      if (available.length === 1) setShowAdd(false)
+                    }}
+                  >
+                    + {entryLabel(entry)}
+                  </button>
+                ))}
               </div>
             )}
           </div>
-        ))}
-        {draft.length === 0 && <p className="state-msg">Nada configurado todavía — agrega algo abajo.</p>}
-      </div>
-
-      <div style={{ marginTop: 12 }}>
-        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowAdd((v) => !v)} disabled={available.length === 0}>
-          {showAdd ? 'Cerrar' : '+ Agregar'}
-        </button>
-        {available.length === 0 && !showAdd && (
-          <span className="page-block__hint" style={{ marginLeft: 8 }}>
-            Ya está todo lo disponible agregado.
-          </span>
-        )}
-        {showAdd && (
-          <div className="collection-picker__checks" style={{ marginTop: 10 }}>
-            {available.map((entry) => (
-              <button
-                key={entryKey(entry)}
-                type="button"
-                className="chip-filter"
-                onClick={() => {
-                  onAdd(entry)
-                  if (available.length === 1) setShowAdd(false)
-                }}
-              >
-                + {entryLabel(entry)}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   )
 }
