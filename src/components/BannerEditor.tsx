@@ -2127,6 +2127,15 @@ export default function BannerEditor({
         className="banner-editor__canvas-wrap"
         style={{
           width: effectivePreviewWidth,
+          // The CSS class's own max-width: 100% (a safety net against
+          // overflowing before canvasAreaWidth's first real measurement) was
+          // ALSO quietly capping the box's rendered size once zoomed in —
+          // the oversized *inner* canvas (scaled up to match) then had
+          // nowhere to grow into but got clipped back down to this same,
+          // never-actually-growing rectangle by its own overflow: hidden.
+          // That's what reads as "it zooms inside a fixed little rectangle"
+          // instead of genuinely growing — overridden off here once zoomed.
+          maxWidth: canvasZoom > 1 ? 'none' : undefined,
           aspectRatio: resolvedDeviceRatios[device].ratio,
           // Horizontally centered (left: 50% + the -50% half of the
           // translate below), anchored to the TOP of the available space
