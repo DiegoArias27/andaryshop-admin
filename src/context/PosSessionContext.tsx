@@ -1,33 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { api } from '../api/client'
+import { useToast } from '../hooks/useToast'
 import { PosSessionContext, type HeldSale } from './pos-session-context'
 
-const STORAGE_KEY = 'andary-admin-held-sales'
-
-/** Survives a reload of the tab (so switching pages or refreshing never
- * loses a held sale) but not closing the browser — plenty for "step away to
- * check Productos and come back", without needing a backend table for
- * sales that were never actually completed. */
-function loadHeldSales(): HeldSale[] {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_KEY)
-    return raw ? JSON.parse(raw) : []
-  } catch {
-    return []
-  }
-}
-
 export function PosSessionProvider({ children }: { children: ReactNode }) {
-  const [heldSales, setHeldSales] = useState<HeldSale[]>(loadHeldSales)
+  const [heldSales, setHeldSales] = useState<HeldSale[]>([])
   const [pendingResume, setPendingResume] = useState<HeldSale | null>(null)
+  const { toast } = useToast()
 
+  // Persisted server-side (held_sales table) instead of sessionStorage, so
+  // a held sale survives closing the browser or switching devices, not
+  // just reloading the same tab.
   useEffect(() => {
-    try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(heldSales))
-    } catch {
-      // Private browsing / storage disabled — holding sales still works for
-      // the rest of this tab's life, it just won't survive a reload.
-    }
-  }, [heldSales])
+    api.getHeldSales().then(setHeldSales).catch(() => {})
+  }, [])
 
   function holdSale(sale: Omit<HeldSale, 'id' | 'createdAt'>) {
     const held: HeldSale = {
@@ -35,7 +21,14 @@ export function PosSessionProvider({ children }: { children: ReactNode }) {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       createdAt: Date.now(),
     }
+    // Optimistic — the floating widget should show it right away, including
+    // when this fires from a route-change unmount (see StockLookup.tsx),
+    // not only once the request round-trips.
     setHeldSales((prev) => [...prev, held])
+    api.createHeldSale(held).catch(() => {
+      setHeldSales((prev) => prev.filter((s) => s.id !== held.id))
+      toast('No se pudo guardar la venta en espera — revisa tu conexión', 'error')
+    })
   }
 
   function requestResume(id: string) {
@@ -44,6 +37,7 @@ export function PosSessionProvider({ children }: { children: ReactNode }) {
       if (found) setPendingResume(found)
       return prev.filter((s) => s.id !== id)
     })
+    api.deleteHeldSale(id).catch(() => {})
   }
 
   function clearPendingResume() {
@@ -52,6 +46,7 @@ export function PosSessionProvider({ children }: { children: ReactNode }) {
 
   function discardSale(id: string) {
     setHeldSales((prev) => prev.filter((s) => s.id !== id))
+    api.deleteHeldSale(id).catch(() => {})
   }
 
   return (

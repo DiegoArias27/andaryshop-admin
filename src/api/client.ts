@@ -43,6 +43,7 @@ import type {
   WholesaleTier,
   WholesaleTierInput,
   NotificationsResponse,
+  HeldSale,
 } from './types'
 import { shrinkImageIfNeeded } from '../utils/imageResize'
 
@@ -338,6 +339,9 @@ export const api = {
   },
   createCashCut: () => request<CashCut>('/cash-cuts', { method: 'POST' }),
   deleteCashCut: (id: number) => request<void>(`/cash-cuts/${id}`, { method: 'DELETE' }),
+  getHeldSales: () => request<HeldSale[]>('/held-sales'),
+  createHeldSale: (sale: HeldSale) => request<HeldSale>('/held-sales', { method: 'POST', body: JSON.stringify(sale) }),
+  deleteHeldSale: (id: string) => request<void>(`/held-sales/${id}`, { method: 'DELETE' }),
   getCashCutSettings: () => request<CashCutSettings>('/cash-cuts/settings'),
   updateCashCutSettings: (data: CashCutSettingsUpdate) =>
     request<CashCutSettings>('/cash-cuts/settings', { method: 'PUT', body: JSON.stringify(data) }),

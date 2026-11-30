@@ -1,41 +1,7 @@
 import { createContext } from 'react'
-import type { Customer, PaymentMethod } from '../api/types'
+import type { HeldSale } from '../api/types'
 
-/** One line in a Punto de Venta sale, in progress or held — moved here
- * (instead of living only in StockLookup.tsx) so a held sale can be typed
- * and passed around without StockLookup.tsx and the context importing from
- * each other in a circle. */
-export interface SaleLine {
-  key: string
-  productId: number | null
-  variantId: number | null
-  name: string
-  size: string | null
-  colorName: string | null
-  colorHex: string | null
-  image: string | null
-  unitPrice: number
-  overridePrice: number | null
-  discountAmount: number
-  quantity: number
-  isGift: boolean
-}
-
-/** Everything that makes up "the sale currently being rung up" — bundled so
- * it can be stashed away ("Poner en espera") and picked back up later, or by
- * a different visit to Punto de Venta, without losing any of it. */
-export interface HeldSale {
-  id: string
-  /** Shown in the floating "ventas en espera" list — the first line's
-   * product name, or a generic fallback for an empty/unusual sale. */
-  label: string
-  saleLines: SaleLine[]
-  saleNotes: string
-  paymentMethod: PaymentMethod
-  totalOverride: number | null
-  customer: Customer | null
-  createdAt: number
-}
+export type { SaleLine, HeldSale } from '../api/types'
 
 export interface PosSessionContextValue {
   heldSales: HeldSale[]

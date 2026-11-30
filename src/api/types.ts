@@ -831,6 +831,40 @@ export interface Customer {
   created_at: string
 }
 
+/** One line in a Punto de Venta sale, in progress or held. */
+export interface SaleLine {
+  key: string
+  productId: number | null
+  variantId: number | null
+  name: string
+  size: string | null
+  colorName: string | null
+  colorHex: string | null
+  image: string | null
+  unitPrice: number
+  overridePrice: number | null
+  discountAmount: number
+  quantity: number
+  isGift: boolean
+}
+
+/** Everything that makes up "the sale currently being rung up" — bundled so
+ * it can be stashed away ("Poner en espera") and picked back up later, from
+ * any device, without losing any of it. Persisted server-side (see
+ * api.getHeldSales/createHeldSale/deleteHeldSale). */
+export interface HeldSale {
+  id: string
+  /** Shown in the floating "ventas en espera" list — the first line's
+   * product name, or a generic fallback for an empty/unusual sale. */
+  label: string
+  saleLines: SaleLine[]
+  saleNotes: string
+  paymentMethod: PaymentMethod
+  totalOverride: number | null
+  customer: Customer | null
+  createdAt: number
+}
+
 export interface CustomerCreateInput {
   name?: string
   email: string
