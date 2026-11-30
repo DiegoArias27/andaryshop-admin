@@ -9,6 +9,7 @@ import { getProductPriceInfo } from '../utils/discount'
 import { formatPrice } from '../utils/currency'
 import { useToast } from '../hooks/useToast'
 import FormSkeleton from '../components/FormSkeleton'
+import ImageLightbox, { type LightboxImage } from '../components/ImageLightbox'
 import { BackIcon, ChevronRightIcon } from '../components/icons'
 
 const LAST_CATEGORY_KEY = 'andary-admin-last-category'
@@ -124,7 +125,7 @@ export default function ProductEditor() {
   const location = useLocation()
   const variantsRef = useRef<VariantsEditorHandle>(null)
   const variantsSectionRef = useRef<HTMLDivElement>(null)
-  const imagesSectionRef = useRef<HTMLDivElement>(null)
+  const [viewerImages, setViewerImages] = useState<LightboxImage[] | null>(null)
 
   const [categories, setCategories] = useState<Category[]>([])
   const [brands, setBrands] = useState<Brand[]>([])
@@ -814,13 +815,20 @@ export default function ProductEditor() {
       <div className="editor-header">
         <div className="editor-header__title-group">
           {!isNewProduct && (() => {
-            const topImageUrl = [...images].sort((a, b) => a.sort_order - b.sort_order)[0]?.image_url ?? product?.main_image_url ?? null
+            const sortedImages = [...images].sort((a, b) => a.sort_order - b.sort_order)
+            const topImageUrl = sortedImages[0]?.image_url ?? product?.main_image_url ?? null
+            const gallery: LightboxImage[] =
+              sortedImages.length > 0
+                ? sortedImages.map((img) => ({ url: img.image_url }))
+                : topImageUrl
+                  ? [{ url: topImageUrl }]
+                  : []
             return (
               <button
                 type="button"
                 className="editor-header__thumb-btn"
-                onClick={() => imagesSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                aria-label="Ir a la sección de imágenes"
+                onClick={() => gallery.length > 0 && setViewerImages(gallery)}
+                aria-label="Ver imagen en grande"
               >
                 {topImageUrl ? (
                   <img src={topImageUrl} alt="" className="editor-header__thumb" />
@@ -904,7 +912,7 @@ export default function ProductEditor() {
           )}
 
           {product && (
-            <div className="card" ref={imagesSectionRef}>
+            <div className="card">
               <GalleryManager
                 productId={product.id}
                 productName={product.name}
@@ -991,6 +999,9 @@ export default function ProductEditor() {
             </>
           )}
       </div>
+      {viewerImages && viewerImages.length > 0 && (
+        <ImageLightbox images={viewerImages} initialIndex={0} onClose={() => setViewerImages(null)} />
+      )}
     </div>
   )
 }

@@ -18,7 +18,7 @@ const WEEKDAY_LABELS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'V
 function computeNextSlot(settings: CashCutSettings): Date {
   const now = new Date()
   const slot = new Date(now)
-  slot.setHours(settings.hour, settings.minute, 0, 0)
+  slot.setHours(settings.hour, settings.minute ?? 0, 0, 0)
   if (settings.frequency === 'daily') {
     if (slot <= now) slot.setDate(slot.getDate() + 1)
     return slot
@@ -159,7 +159,7 @@ export default function CashCuts() {
               )}
               <input
                 type="time"
-                value={`${String(settings.hour).padStart(2, '0')}:${String(settings.minute).padStart(2, '0')}`}
+                value={`${String(settings.hour).padStart(2, '0')}:${String(settings.minute ?? 0).padStart(2, '0')}`}
                 onChange={(e) => {
                   const [h, m] = e.target.value.split(':').map(Number)
                   if (Number.isInteger(h) && Number.isInteger(m)) updateSettings({ hour: h, minute: m })

@@ -767,7 +767,6 @@ export default function ProductsList() {
                     )}
                   </button>
                 </th>
-                <th></th>
                 <th>Nombre</th>
                 <th>Categoría</th>
                 <th>Precio</th>
@@ -788,35 +787,35 @@ export default function ProductsList() {
                     className="admin-table__row--clickable"
                     onClick={() => navigate(`/productos/${p.id}`)}
                   >
-                    <td className="admin-table__cell--select">
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          toggleSelect(p.id)
-                        }}
-                        aria-label="Seleccionar"
-                      >
-                        {selectedIds.includes(p.id) ? <CheckSquareIcon /> : <SquareIcon />}
-                      </button>
-                    </td>
                     <td className="admin-table__cell--media">
-                      {p.main_image_url ? (
+                      <div className="admin-table__media-row">
                         <button
                           type="button"
-                          className="admin-table__thumb-btn"
+                          className="icon-btn"
                           onClick={(e) => {
                             e.stopPropagation()
-                            setViewerImages(productGallery(p))
+                            toggleSelect(p.id)
                           }}
-                          aria-label="Ver imagen en grande"
+                          aria-label="Seleccionar"
                         >
-                          <img src={p.main_image_url} alt="" className="admin-table__thumb admin-table__thumb--lg" />
+                          {selectedIds.includes(p.id) ? <CheckSquareIcon /> : <SquareIcon />}
                         </button>
-                      ) : (
-                        <div className="admin-table__thumb admin-table__thumb--lg admin-table__thumb--empty" />
-                      )}
+                        {p.main_image_url ? (
+                          <button
+                            type="button"
+                            className="admin-table__thumb-btn"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setViewerImages(productGallery(p))
+                            }}
+                            aria-label="Ver imagen en grande"
+                          >
+                            <img src={p.main_image_url} alt="" className="admin-table__thumb" />
+                          </button>
+                        ) : (
+                          <div className="admin-table__thumb admin-table__thumb--empty" />
+                        )}
+                      </div>
                     </td>
                     <td className="admin-table__cell--title">
                       <Link to={`/productos/${p.id}`} className="admin-table__name" onClick={(e: ReactMouseEvent) => e.stopPropagation()}>

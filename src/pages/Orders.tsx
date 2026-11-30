@@ -1193,12 +1193,11 @@ export default function Orders() {
   const [statView, setStatView] = useState<StatView | null>(null)
   const [showStatsMobile, setShowStatsMobile] = useState(false)
   // Hidden behind a toggle (like Estadísticas) instead of sitting always
-  // open next to the Periodo/Canal filters — a quick "find sale #123" or
-  // "jump to this one day" need, not something that needs to compete for
-  // attention with the main filter row on every visit to this page.
+  // open next to the Periodo/Canal filters — a quick "find sale #123"
+  // need, not something that needs to compete for attention with the main
+  // filter row on every visit to this page.
   const [showSearch, setShowSearch] = useState(false)
   const [orderNumberQuery, setOrderNumberQuery] = useState('')
-  const [dateQuery, setDateQuery] = useState('')
   const statsRef = useRef<HTMLDivElement>(null)
   const statTableRef = useRef<HTMLDivElement>(null)
   const statusStatsRef = useRef<HTMLDivElement>(null)
@@ -1306,13 +1305,6 @@ export default function Orders() {
     setSearchParams({ orderId: String(n) })
   }
 
-  function handleDateSearch(e: FormEvent) {
-    e.preventDefault()
-    if (!dateQuery) return
-    handleManualDateChange(setFrom, dateQuery)
-    handleManualDateChange(setTo, dateQuery)
-  }
-
   // byProduct already comes sorted by quantity sold, descending — filter out
   // gift-only rows (0 sold) rather than re-sorting. Gifts get their own sort
   // since that list's order has nothing to do with units actually sold.
@@ -1397,15 +1389,6 @@ export default function Orders() {
                 </label>
                 <button type="submit" className="btn btn--accent btn--sm">
                   Ir a la venta
-                </button>
-              </form>
-              <form onSubmit={handleDateSearch} className="orders-search-panel__row">
-                <label>
-                  Fecha
-                  <input type="date" value={dateQuery} onChange={(e) => setDateQuery(e.target.value)} />
-                </label>
-                <button type="submit" className="btn btn--accent btn--sm">
-                  Ver ese día
                 </button>
               </form>
             </div>

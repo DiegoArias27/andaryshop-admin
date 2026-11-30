@@ -1418,14 +1418,10 @@ img {
   background: var(--gray-100);
 }
 
-/* Big enough to actually recognize the product at a glance (which print,
-   which color) instead of needing to open the gallery just to tell two
-   similar rows apart — used on Productos specifically. */
-.admin-table__thumb--lg {
-  width: 72px;
-  min-width: 72px;
-  max-width: 72px;
-  height: 72px;
+.admin-table__media-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .admin-table__thumb-btn {
