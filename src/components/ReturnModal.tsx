@@ -131,8 +131,10 @@ export default function ReturnModal({
   const [type, setType] = useState<ReturnType>('return')
   const [quantity, setQuantity] = useState(1)
   const [reason, setReason] = useState('')
-  const [replacement, setReplacement] = useState<{ product: Product; variant: ProductVariant } | null>(null)
-  const [showPicker, setShowPicker] = useState(false)
+  // One slot per unit being exchanged — each piece can go for a different
+  // replacement product, not just N copies of the same one.
+  const [replacements, setReplacements] = useState<({ product: Product; variant: ProductVariant } | null)[]>([null])
+  const [pickerIndex, setPickerIndex] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [packageCollection, setPackageCollection] = useState<Collection | null>(null)
@@ -173,6 +175,17 @@ export default function ReturnModal({
   const selectedItem = order.items.find((i) => i.id === orderItemId) ?? null
   const remaining = orderItemId != null ? remainingByItem?.get(orderItemId) ?? 0 : 0
 
+  // Keep one replacement slot per unit being exchanged, in sync with the
+  // quantity field (growing/shrinking the array as it changes).
+  useEffect(() => {
+    setReplacements((prev) => {
+      if (prev.length === quantity) return prev
+      const next = prev.slice(0, quantity)
+      while (next.length < quantity) next.push(null)
+      return next
+    })
+  }, [quantity])
+
   // The original line came from a package deal — fetch it so a same-
   // package replacement can be recognized as keeping the same price
   // instead of previewing a diff based on its own regular price.
@@ -187,20 +200,21 @@ export default function ReturnModal({
       .catch(() => setPackageCollection(null))
   }, [selectedItem?.collection_id])
 
-  const withinPackage = !!(packageCollection && replacement && collectionMatchesProduct(packageCollection, replacement.product))
-  const refundedAmount = selectedItem
-    ? Math.max(0, Number(selectedItem.unit_price) - Number(selectedItem.discount_amount)) * quantity
-    : 0
+  // One unit's worth of what's being given up — each replacement slot is
+  // exactly one piece, so the diff below is never multiplied by quantity.
+  const unitRefund = selectedItem ? Math.max(0, Number(selectedItem.unit_price) - Number(selectedItem.discount_amount)) : 0
+
   // Positive = the customer owes more for the pricier replacement;
   // negative = they're owed a refund for a cheaper one — mirrors exactly
-  // what the backend will snapshot as refunded_amount/charged_amount. A
-  // same-package swap keeps the amount already paid, whatever the
-  // replacement's own regular price is.
-  const priceDiff = !selectedItem
-    ? 0
-    : withinPackage
-      ? 0
-      : (replacement ? Number(replacement.product.price) : 0) * quantity - refundedAmount
+  // what the backend will snapshot as refunded_amount/charged_amount for
+  // that one piece. A same-package swap keeps the amount already paid,
+  // whatever the replacement's own regular price is.
+  function diffForReplacement(product: Product): { withinPackage: boolean; priceDiff: number } {
+    const withinPackage = !!(packageCollection && collectionMatchesProduct(packageCollection, product))
+    return { withinPackage, priceDiff: withinPackage ? 0 : Number(product.price) - unitRefund }
+  }
+
+  const activeReplacements = replacements.slice(0, quantity)
 
   async function handleSubmit() {
     if (!selectedItem) return
@@ -208,26 +222,48 @@ export default function ReturnModal({
       setError(`La cantidad debe ser entre 1 y ${remaining}`)
       return
     }
-    if (type === 'exchange' && !replacement) {
-      setError('Elige el producto de reemplazo')
+    if (type === 'exchange' && activeReplacements.some((r) => !r)) {
+      setError('Elige el producto de reemplazo para cada pieza')
       return
     }
     setSaving(true)
     setError(null)
+    let done = 0
     try {
-      await api.createReturn({
-        orderId: order.id,
-        orderItemId: selectedItem.id,
-        type,
-        quantity,
-        reason: reason.trim() || null,
-        newProductId: replacement?.product.id,
-        newVariantId: replacement?.variant.id,
-      })
+      if (type === 'exchange') {
+        for (const r of activeReplacements) {
+          if (!r) continue
+          await api.createReturn({
+            orderId: order.id,
+            orderItemId: selectedItem.id,
+            type: 'exchange',
+            quantity: 1,
+            reason: reason.trim() || null,
+            newProductId: r.product.id,
+            newVariantId: r.variant.id,
+          })
+          done += 1
+        }
+      } else {
+        await api.createReturn({
+          orderId: order.id,
+          orderItemId: selectedItem.id,
+          type: 'return',
+          quantity,
+          reason: reason.trim() || null,
+        })
+        done = quantity
+      }
       toast(type === 'return' ? 'Devolución registrada con éxito' : 'Cambio registrado con éxito')
       onCreated()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al registrar')
+      const message = err instanceof Error ? err.message : 'Error al registrar'
+      if (done > 0) {
+        toast(`Se registraron ${done} de ${quantity} piezas — ${message}`, 'error')
+        onCreated()
+      } else {
+        setError(message)
+      }
     } finally {
       setSaving(false)
     }
@@ -322,63 +358,90 @@ export default function ReturnModal({
 
           {type === 'exchange' && (
             <div className="form-field">
-              Producto de reemplazo
-              {replacement ? (
-                <>
-                  <div className="exchange-item-picker__row" style={{ marginTop: 6 }}>
-                    {replacement.product.main_image_url ? (
-                      <button
-                        type="button"
-                        className="exchange-item-picker__thumb-btn"
-                        onClick={() => setViewerImages(productGallery(replacement.product))}
-                        aria-label="Ver imagen en grande"
-                      >
-                        <img src={replacement.product.main_image_url} alt="" className="exchange-item-picker__thumb" />
-                      </button>
-                    ) : (
-                      <div className="exchange-item-picker__thumb exchange-item-picker__thumb--empty" />
-                    )}
-                    <span className="exchange-item-picker__info">
-                      <strong>{replacement.product.name}</strong>
-                      <span>
-                        {replacement.variant.size}, {replacement.variant.color_name} · {formatPrice(replacement.product.price)}
-                      </span>
-                    </span>
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => setReplacement(null)}>
-                      Quitar
-                    </button>
-                  </div>
-                  {selectedItem && (
-                    <p
-                      className={`form-field__note ${
-                        priceDiff < 0 ? 'form-field__note--refund' : priceDiff > 0 ? 'form-field__note--charge' : ''
-                      }`}
-                    >
-                      {withinPackage
-                        ? 'Dentro del mismo paquete — se mantiene el precio ya pagado, sin diferencia.'
-                        : Math.abs(priceDiff) < 0.01
-                          ? 'Mismo precio — sin diferencia.'
-                          : priceDiff > 0
-                            ? `El cliente debe pagar ${formatPrice(priceDiff)} más.`
-                            : `Se le debe reembolsar ${formatPrice(-priceDiff)}.`}
+              Producto{quantity > 1 ? 's' : ''} de reemplazo
+              {activeReplacements.map((r, i) => (
+                <div key={i} style={{ marginTop: i > 0 ? 12 : 0 }}>
+                  {quantity > 1 && (
+                    <p className="form-field__note" style={{ marginTop: 0 }}>
+                      Pieza {i + 1} de {quantity}
                     </p>
                   )}
-                </>
-              ) : showPicker ? (
-                <ReplacementPicker
-                  products={products}
-                  onPick={(product, variant) => {
-                    setReplacement({ product, variant })
-                    setShowPicker(false)
-                  }}
-                  onCancel={() => setShowPicker(false)}
-                  onViewImage={setViewerImages}
-                />
-              ) : (
-                <button type="button" className="btn btn--ghost btn--sm" style={{ marginTop: 6 }} onClick={() => setShowPicker(true)}>
-                  Elegir producto…
-                </button>
-              )}
+                  {r ? (
+                    <>
+                      <div className="exchange-item-picker__row" style={{ marginTop: 6 }}>
+                        {r.product.main_image_url ? (
+                          <button
+                            type="button"
+                            className="exchange-item-picker__thumb-btn"
+                            onClick={() => setViewerImages(productGallery(r.product))}
+                            aria-label="Ver imagen en grande"
+                          >
+                            <img src={r.product.main_image_url} alt="" className="exchange-item-picker__thumb" />
+                          </button>
+                        ) : (
+                          <div className="exchange-item-picker__thumb exchange-item-picker__thumb--empty" />
+                        )}
+                        <span className="exchange-item-picker__info">
+                          <strong>{r.product.name}</strong>
+                          <span>
+                            {r.variant.size}, {r.variant.color_name} · {formatPrice(r.product.price)}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--sm"
+                          onClick={() => setReplacements((prev) => prev.map((p, idx) => (idx === i ? null : p)))}
+                        >
+                          Quitar
+                        </button>
+                      </div>
+                      {selectedItem &&
+                        (() => {
+                          const { withinPackage, priceDiff } = diffForReplacement(r.product)
+                          return (
+                            <p
+                              className={`form-field__note ${
+                                priceDiff < 0 ? 'form-field__note--refund' : priceDiff > 0 ? 'form-field__note--charge' : ''
+                              }`}
+                            >
+                              {withinPackage
+                                ? 'Dentro del mismo paquete — se mantiene el precio ya pagado, sin diferencia.'
+                                : Math.abs(priceDiff) < 0.01
+                                  ? 'Mismo precio — sin diferencia.'
+                                  : priceDiff > 0
+                                    ? `El cliente debe pagar ${formatPrice(priceDiff)} más.`
+                                    : `Se le debe reembolsar ${formatPrice(-priceDiff)}.`}
+                            </p>
+                          )
+                        })()}
+                    </>
+                  ) : pickerIndex === i ? (
+                    <ReplacementPicker
+                      products={products}
+                      onPick={(product, variant) => {
+                        setReplacements((prev) => prev.map((p, idx) => (idx === i ? { product, variant } : p)))
+                        setPickerIndex(null)
+                      }}
+                      onCancel={() => setPickerIndex(null)}
+                      onViewImage={setViewerImages}
+                    />
+                  ) : (
+                    <button type="button" className="btn btn--ghost btn--sm" style={{ marginTop: 6 }} onClick={() => setPickerIndex(i)}>
+                      Elegir producto…
+                    </button>
+                  )}
+                </div>
+              ))}
+              {quantity > 1 &&
+                activeReplacements.filter((r) => r).length > 1 &&
+                (() => {
+                  const total = activeReplacements.reduce((sum, r) => (r ? sum + diffForReplacement(r.product).priceDiff : sum), 0)
+                  return (
+                    <p className="form-field__note" style={{ marginTop: 12 }}>
+                      Total: {Math.abs(total) < 0.01 ? 'sin diferencia' : total > 0 ? `el cliente debe pagar ${formatPrice(total)} más` : `se le debe reembolsar ${formatPrice(-total)}`}
+                    </p>
+                  )
+                })()}
             </div>
           )}
 
