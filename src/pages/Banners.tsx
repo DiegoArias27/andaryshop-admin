@@ -149,6 +149,7 @@ function PageOrderSection({
   onRemove,
   available,
   onAdd,
+  defaultOpen = true,
 }: {
   title: string
   hint: string
@@ -164,9 +165,10 @@ function PageOrderSection({
   onRemove: (entry: PageLayoutEntry) => void
   available: PageLayoutEntry[]
   onAdd: (entry: PageLayoutEntry) => void
+  defaultOpen?: boolean
 }) {
   const [showAdd, setShowAdd] = useState(false)
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(defaultOpen)
 
   return (
     <div className="card" style={{ marginTop: 24 }}>
@@ -276,6 +278,11 @@ export default function Banners() {
   const [dragGroup, setDragGroup] = useState<string | null>(null)
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [savingGroup, setSavingGroup] = useState<string | null>(null)
+
+  // Both lists default collapsed — same reasoning as Orden de Paquetes
+  // below, these get checked much less often than Orden de Inicio.
+  const [showHeroList, setShowHeroList] = useState(false)
+  const [showPromoList, setShowPromoList] = useState(false)
 
   // Hero carousel create form — hidden behind "+ Crear slide" until needed.
   const [showCreateHero, setShowCreateHero] = useState(false)
@@ -894,52 +901,78 @@ export default function Banners() {
             onRemove={(entry) => handleRemoveFromPage('packages', entry)}
             available={availableToAdd('packages')}
             onAdd={(entry) => handleAddToPage('packages', entry)}
+            defaultOpen={false}
           />
 
           <div className="card" style={{ marginTop: 24 }}>
-            <div className="page-block__header">
-              <div>
+            <div
+              className="editable-card__header collapsible-card__toggle"
+              role="button"
+              tabIndex={0}
+              onClick={() => setShowHeroList((v) => !v)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  setShowHeroList((v) => !v)
+                }
+              }}
+            >
+              <span className="collapsible-card__toggle-label">
+                <ChevronRightIcon className={`collapsible-card__chevron ${showHeroList ? 'collapsible-card__chevron--open' : ''}`} />
                 <h2>Carrusel de Inicio</h2>
-                <p className="page-block__hint">
-                  Con un slide activo se muestra un banner fijo; con más de uno, se muestra como carrusel. Arrastra
-                  para cambiar el orden.
-                </p>
-              </div>
+              </span>
               {!showCreateHero && (
-                <button type="button" className="btn btn--accent" onClick={() => setShowCreateHero(true)}>
+                <button
+                  type="button"
+                  className="btn btn--accent btn--sm"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setShowCreateHero(true)
+                    setShowHeroList(true)
+                  }}
+                >
                   + Crear slide
                 </button>
               )}
             </div>
 
-            {groupOrderChanged('home_hero', heroBanners) && (
-              <div className="assigned-products__header">
-                <div className="variants-editor__edit-actions">
-                  <span className="variants-editor__dirty-hint">Cambios sin guardar</span>
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--sm"
-                    onClick={() => handleCancelGroupOrder('home_hero', heroBanners)}
-                    disabled={savingGroup === 'home_hero'}
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--accent btn--sm"
-                    onClick={() => handleSaveGroupOrder('home_hero')}
-                    disabled={savingGroup === 'home_hero'}
-                  >
-                    {savingGroup === 'home_hero' ? 'Guardando…' : 'Guardar orden'}
-                  </button>
-                </div>
-              </div>
-            )}
+            {showHeroList && (
+              <>
+                <p className="page-block__hint">
+                  Con un slide activo se muestra un banner fijo; con más de uno, se muestra como carrusel. Arrastra
+                  para cambiar el orden.
+                </p>
 
-            <div className="banners-list">
-              {orderedBanners('home_hero', heroBanners).map((s, index) => renderBannerRow(s, index, 'home_hero'))}
-              {heroBanners.length === 0 && <p className="state-msg">Aún no hay slides. Se mostrará el banner por defecto.</p>}
-            </div>
+                {groupOrderChanged('home_hero', heroBanners) && (
+                  <div className="assigned-products__header">
+                    <div className="variants-editor__edit-actions">
+                      <span className="variants-editor__dirty-hint">Cambios sin guardar</span>
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--sm"
+                        onClick={() => handleCancelGroupOrder('home_hero', heroBanners)}
+                        disabled={savingGroup === 'home_hero'}
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn--accent btn--sm"
+                        onClick={() => handleSaveGroupOrder('home_hero')}
+                        disabled={savingGroup === 'home_hero'}
+                      >
+                        {savingGroup === 'home_hero' ? 'Guardando…' : 'Guardar orden'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="banners-list">
+                  {orderedBanners('home_hero', heroBanners).map((s, index) => renderBannerRow(s, index, 'home_hero'))}
+                  {heroBanners.length === 0 && <p className="state-msg">Aún no hay slides. Se mostrará el banner por defecto.</p>}
+                </div>
+              </>
+            )}
           </div>
 
           {showCreateHero && (
@@ -1076,66 +1109,91 @@ export default function Banners() {
           )}
 
           <div className="card" style={{ marginTop: 32 }}>
-            <div className="page-block__header">
-              <div>
+            <div
+              className="editable-card__header collapsible-card__toggle"
+              role="button"
+              tabIndex={0}
+              onClick={() => setShowPromoList((v) => !v)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  setShowPromoList((v) => !v)
+                }
+              }}
+            >
+              <span className="collapsible-card__toggle-label">
+                <ChevronRightIcon className={`collapsible-card__chevron ${showPromoList ? 'collapsible-card__chevron--open' : ''}`} />
                 <h2>Banners promocionales</h2>
-                <p className="page-block__hint">
-                  Franjas de imagen + texto (como "Arma tu paquete y ahorra más") — créalas aquí, pero decide si
-                  aparecen y en qué orden desde "Orden de Inicio"/"Orden de Paquetes" arriba (solo las de una
-                  categoría específica se reordenan aquí mismo).
-                </p>
-              </div>
+              </span>
               {!showCreatePromo && (
-                <button type="button" className="btn btn--accent" onClick={() => setShowCreatePromo(true)}>
+                <button
+                  type="button"
+                  className="btn btn--accent btn--sm"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setShowCreatePromo(true)
+                    setShowPromoList(true)
+                  }}
+                >
                   + Crear banner
                 </button>
               )}
             </div>
 
-            {promoGroups.length === 0 && (
-              <p className="state-msg">Aún no hay banners promocionales. Se mostrará el texto por defecto en Inicio.</p>
-            )}
+            {showPromoList && (
+              <>
+                <p className="page-block__hint">
+                  Franjas de imagen + texto (como "Arma tu paquete y ahorra más") — créalas aquí, pero decide si
+                  aparecen y en qué orden desde "Orden de Inicio"/"Orden de Paquetes" arriba (solo las de una
+                  categoría específica se reordenan aquí mismo).
+                </p>
 
-            {promoGroups.map((group) => {
-              const isCategoryGroup = group.key.startsWith('category:')
-              const ordered = orderedBanners(group.key, group.banners)
-              const changed = isCategoryGroup && groupOrderChanged(group.key, group.banners)
-              return (
-                <div key={group.key} className="banner-group">
-                  <h3 className="banner-group__title">{group.label}</h3>
+                {promoGroups.length === 0 && (
+                  <p className="state-msg">Aún no hay banners promocionales. Se mostrará el texto por defecto en Inicio.</p>
+                )}
 
-                  {changed && (
-                    <div className="assigned-products__header">
-                      <div className="variants-editor__edit-actions">
-                        <span className="variants-editor__dirty-hint">Cambios sin guardar</span>
-                        <button
-                          type="button"
-                          className="btn btn--ghost btn--sm"
-                          onClick={() => handleCancelGroupOrder(group.key, group.banners)}
-                          disabled={savingGroup === group.key}
-                        >
-                          Cancelar
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn--accent btn--sm"
-                          onClick={() => handleSaveGroupOrder(group.key)}
-                          disabled={savingGroup === group.key}
-                        >
-                          {savingGroup === group.key ? 'Guardando…' : 'Guardar orden'}
-                        </button>
+                {promoGroups.map((group) => {
+                  const isCategoryGroup = group.key.startsWith('category:')
+                  const ordered = orderedBanners(group.key, group.banners)
+                  const changed = isCategoryGroup && groupOrderChanged(group.key, group.banners)
+                  return (
+                    <div key={group.key} className="banner-group">
+                      <h3 className="banner-group__title">{group.label}</h3>
+
+                      {changed && (
+                        <div className="assigned-products__header">
+                          <div className="variants-editor__edit-actions">
+                            <span className="variants-editor__dirty-hint">Cambios sin guardar</span>
+                            <button
+                              type="button"
+                              className="btn btn--ghost btn--sm"
+                              onClick={() => handleCancelGroupOrder(group.key, group.banners)}
+                              disabled={savingGroup === group.key}
+                            >
+                              Cancelar
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn--accent btn--sm"
+                              onClick={() => handleSaveGroupOrder(group.key)}
+                              disabled={savingGroup === group.key}
+                            >
+                              {savingGroup === group.key ? 'Guardando…' : 'Guardar orden'}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="banners-list">
+                        {ordered.map((b, index) =>
+                          renderBannerRow(b, index, group.key, { deviceRatios: PROMO_DEVICE_RATIOS, draggable: isCategoryGroup })
+                        )}
                       </div>
                     </div>
-                  )}
-
-                  <div className="banners-list">
-                    {ordered.map((b, index) =>
-                      renderBannerRow(b, index, group.key, { deviceRatios: PROMO_DEVICE_RATIOS, draggable: isCategoryGroup })
-                    )}
-                  </div>
-                </div>
-              )
-            })}
+                  )
+                })}
+              </>
+            )}
           </div>
 
           {showCreatePromo && (

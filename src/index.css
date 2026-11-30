@@ -4103,7 +4103,12 @@ img {
   align-items: center;
   gap: 14px;
   flex-wrap: wrap;
-  flex-shrink: 0;
+  /* Always its own full-width row below image+body (instead of only
+     wrapping there once it fails to share a line) — on a narrow phone,
+     "Editar banner" + the Activo switch + "Eliminar" squeezed onto
+     whatever sliver was left next to the body was still overflowing even
+     though this already wrapped internally. */
+  flex: 1 0 100%;
 }
 
 .banner-card--dragging {
