@@ -4210,6 +4210,10 @@ img {
   min-height: 0;
   overflow-y: auto;
   padding: 14px;
+  /* Clears the fixed .banner-editor__tabbar pinned to the real screen
+     bottom (see its own comment) so the last bit of scrollable content
+     doesn't end up hidden underneath it. */
+  padding-bottom: calc(76px + env(safe-area-inset-bottom));
 }
 
 .banner-editor {
@@ -4224,18 +4228,25 @@ img {
   background: var(--gray-50);
 }
 
-/* Canva-style bottom sheet — slides up from this editor's own bottom edge
-   (not a full-screen modal) to hold whichever panel (Plantillas/Agregar/
-   Fondo/Estilo) is active. */
+/* Canva-style bottom sheet — slides up from the actual bottom of the screen
+   (position: fixed to the viewport, same as .banner-fullscreen-editor itself
+   — every BannerEditor now always renders inside that full-screen takeover,
+   never embedded in a short card) to hold whichever panel (Plantillas/
+   Agregar/Fondo/Ajustes/Estilo) is active. Fixed (not anchored to
+   .banner-editor's own box) on purpose — that box only hugs its own content
+   height, which is often much shorter than the screen, so anchoring to ITS
+   bottom edge left a visible gap between the sheet/tabbar and the real
+   bottom of the screen. Capped at half the screen's height (not 70vh) so an
+   open sheet never covers most of the canvas above it. */
 .banner-editor__sheet {
-  position: absolute;
+  position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 20;
+  z-index: 220;
   display: flex;
   flex-direction: column;
-  max-height: min(70vh, 480px);
+  max-height: min(50vh, 420px);
   background: var(--white);
   border: 1px solid var(--gray-200);
   border-radius: 16px 16px 0 0;
@@ -4283,20 +4294,25 @@ img {
   padding: 8px 14px 16px;
 }
 
-/* Fixed tab bar — stays at the bottom of the editor card and opens one of
-   the sheets above on tap. Hidden while the "Estilo" sheet is open (that one
-   opens on its own when an element is selected, not from here). */
+/* Fixed tab bar — pinned to the real bottom of the screen (see the sheet
+   comment above for why this is position: fixed, not sticky-to-its-own-box)
+   and opens one of the sheets above on tap. Hidden whenever ANY sheet is
+   open, not just "Estilo" — simpler and avoids two bottom bars stacking;
+   switching to a different tab closes the current sheet first via its own
+   × and reopens the bar, same as closing "Estilo" already worked. */
 .banner-editor__tabbar {
   display: flex;
   justify-content: center;
   gap: 4px;
-  position: sticky;
+  position: fixed;
+  left: 0;
+  right: 0;
   bottom: 0;
+  z-index: 210;
   background: var(--white);
-  border: 1px solid var(--gray-200);
-  border-radius: 14px;
-  padding: 6px;
-  box-shadow: 0 4px 14px rgba(13, 13, 13, 0.08);
+  border-top: 1px solid var(--gray-200);
+  padding: 6px max(6px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom));
+  box-shadow: 0 -4px 14px rgba(13, 13, 13, 0.08);
 }
 
 .banner-editor__tabbar-btn {

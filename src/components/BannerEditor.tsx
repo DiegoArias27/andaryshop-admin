@@ -888,19 +888,25 @@ export default function BannerEditor({
     setCanvasZoom(1)
   }, [device])
   useEffect(() => {
-    const el = canvasAreaRef.current
-    if (!el) return
+    const maybeEl = canvasAreaRef.current
+    if (!maybeEl) return
+    const el: HTMLDivElement = maybeEl
     let pinchStartDist: number | null = null
     let pinchStartZoom = 1
+    let lastMid: { x: number; y: number } | null = null
     function dist(touches: TouchList) {
       const dx = touches[0].clientX - touches[1].clientX
       const dy = touches[0].clientY - touches[1].clientY
       return Math.hypot(dx, dy)
     }
+    function mid(touches: TouchList) {
+      return { x: (touches[0].clientX + touches[1].clientX) / 2, y: (touches[0].clientY + touches[1].clientY) / 2 }
+    }
     function onTouchStart(e: TouchEvent) {
       if (e.touches.length === 2) {
         pinchStartDist = dist(e.touches)
         pinchStartZoom = canvasZoomRef.current
+        lastMid = mid(e.touches)
       }
     }
     function onTouchMove(e: TouchEvent) {
@@ -911,10 +917,26 @@ export default function BannerEditor({
         e.preventDefault()
         const scale = dist(e.touches) / pinchStartDist
         setCanvasZoom(Math.min(3, Math.max(1, pinchStartZoom * scale)))
+        // Panning while zoomed: .banner-editor__canvas has touch-action:
+        // none (needed so a one-finger drag can move an element instead of
+        // the page scrolling under it), which also blocks the BROWSER's own
+        // native touch-to-scroll translation on canvasAreaRef — so native
+        // overflow:auto scrolling never kicks in here. Driving scrollLeft/
+        // scrollTop directly from the two-finger gesture sidesteps that
+        // entirely (JS-set scroll position isn't affected by touch-action).
+        const m = mid(e.touches)
+        if (lastMid) {
+          el.scrollLeft -= m.x - lastMid.x
+          el.scrollTop -= m.y - lastMid.y
+        }
+        lastMid = m
       }
     }
     function onTouchEnd(e: TouchEvent) {
-      if (e.touches.length < 2) pinchStartDist = null
+      if (e.touches.length < 2) {
+        pinchStartDist = null
+        lastMid = null
+      }
     }
     el.addEventListener('touchstart', onTouchStart, { passive: true })
     el.addEventListener('touchmove', onTouchMove, { passive: false })
@@ -2241,7 +2263,7 @@ export default function BannerEditor({
         </BannerEditorSheet>
       )}
 
-      {activeSheet !== 'estilo' && (
+      {activeSheet === null && (
         <div className="banner-editor__tabbar">
           <button
             type="button"
