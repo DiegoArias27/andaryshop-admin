@@ -5928,6 +5928,35 @@ img {
   margin-bottom: 16px;
 }
 
+.orders-search-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 10px 0 16px;
+}
+
+.orders-search-panel__row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.orders-search-panel__row label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--gray-600);
+}
+
+.orders-search-panel__row input {
+  border: 1px solid var(--gray-200);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 16px;
+}
+
 .restock-history__search {
   flex: 1;
   min-width: 220px;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type {
@@ -41,6 +41,7 @@ import {
   PackageIcon,
   PlusIcon,
   ScissorsIcon,
+  SearchIcon,
   TagIcon,
   TransferIcon,
   WhatsappIcon,
@@ -1191,6 +1192,13 @@ export default function Orders() {
   const [error, setError] = useState<string | null>(null)
   const [statView, setStatView] = useState<StatView | null>(null)
   const [showStatsMobile, setShowStatsMobile] = useState(false)
+  // Hidden behind a toggle (like Estadísticas) instead of sitting always
+  // open next to the Periodo/Canal filters — a quick "find sale #123" or
+  // "jump to this one day" need, not something that needs to compete for
+  // attention with the main filter row on every visit to this page.
+  const [showSearch, setShowSearch] = useState(false)
+  const [orderNumberQuery, setOrderNumberQuery] = useState('')
+  const [dateQuery, setDateQuery] = useState('')
   const statsRef = useRef<HTMLDivElement>(null)
   const statTableRef = useRef<HTMLDivElement>(null)
   const statusStatsRef = useRef<HTMLDivElement>(null)
@@ -1291,6 +1299,20 @@ export default function Orders() {
     setConfirmedTo(null)
   }
 
+  function handleOrderNumberSearch(e: FormEvent) {
+    e.preventDefault()
+    const n = Number(orderNumberQuery)
+    if (!orderNumberQuery.trim() || !Number.isFinite(n)) return
+    setSearchParams({ orderId: String(n) })
+  }
+
+  function handleDateSearch(e: FormEvent) {
+    e.preventDefault()
+    if (!dateQuery) return
+    handleManualDateChange(setFrom, dateQuery)
+    handleManualDateChange(setTo, dateQuery)
+  }
+
   // byProduct already comes sorted by quantity sold, descending — filter out
   // gift-only rows (0 sold) rather than re-sorting. Gifts get their own sort
   // since that list's order has nothing to do with units actually sold.
@@ -1355,6 +1377,41 @@ export default function Orders() {
   return (
     <div className="page-block">
       <h1>Ventas</h1>
+
+      {!orderIdFilter && (
+        <>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowSearch((v) => !v)}>
+            <SearchIcon width={14} height={14} /> {showSearch ? 'Ocultar búsqueda' : 'Buscar venta'}
+          </button>
+          {showSearch && (
+            <div className="orders-search-panel">
+              <form onSubmit={handleOrderNumberSearch} className="orders-search-panel__row">
+                <label>
+                  Número de venta
+                  <input
+                    inputMode="numeric"
+                    placeholder="Ej. 128"
+                    value={orderNumberQuery}
+                    onChange={(e) => setOrderNumberQuery(e.target.value)}
+                  />
+                </label>
+                <button type="submit" className="btn btn--accent btn--sm">
+                  Ir a la venta
+                </button>
+              </form>
+              <form onSubmit={handleDateSearch} className="orders-search-panel__row">
+                <label>
+                  Fecha
+                  <input type="date" value={dateQuery} onChange={(e) => setDateQuery(e.target.value)} />
+                </label>
+                <button type="submit" className="btn btn--accent btn--sm">
+                  Ver ese día
+                </button>
+              </form>
+            </div>
+          )}
+        </>
+      )}
 
       {cutStatus === 'done' && (
         <div className="cash-cut-banner cash-cut-banner--done">
