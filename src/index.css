@@ -4919,8 +4919,12 @@ img {
   /* NOT min-width: 0 — that let this shrink past its own text's width,
      which (buttons don't clip their content the way an input/select does)
      overflowed it straight into the next element instead of wrapping.
-     white-space/word-break below is the real guarantee against that: the
-     text always wraps within its own box, however narrow. */
+     white-space/overflow-wrap below is the real guarantee against that:
+     the text always wraps within its own box, however narrow. A leftover
+     `white-space: nowrap` further down in this same rule (from before the
+     labels were this long) was winning over this one by cascade order and
+     silently undoing it — that's what was actually forcing the button to
+     stay as wide as its full unbroken text, wider than its own card. */
   white-space: normal;
   overflow-wrap: break-word;
   padding: 6px 10px;
@@ -4930,7 +4934,6 @@ img {
   font-weight: 600;
   background: var(--white);
   color: var(--gray-600);
-  white-space: nowrap;
 }
 
 .specific-product-picker__mode-btn--active {
