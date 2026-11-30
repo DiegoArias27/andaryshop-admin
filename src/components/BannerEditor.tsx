@@ -837,75 +837,33 @@ export default function BannerEditor({
     if (!selectedId) setActiveSheet((prev) => (prev === 'estilo' ? null : prev))
   }, [selectedId])
 
-  /** Where the floating mini-toolbar (link/duplicate/lock/delete) sits on
-   * the canvas, just above the selected element — measured from its real
-   * rendered position (same elNodesRef map used for the snap guides and
-   * alignElement) relative to canvasAreaRef, so it tracks drags/resizes and
-   * device-tab switches without a separate layout system. */
-  const [floatingPos, setFloatingPos] = useState<{ top: number; left: number } | null>(null)
-  useLayoutEffect(() => {
-    function update() {
-      if (!selectedId) {
-        setFloatingPos(null)
-        return
-      }
-      const node = elNodesRef.current.get(selectedId)
-      const area = canvasAreaRef.current
-      if (!node || !area) {
-        setFloatingPos(null)
-        return
-      }
-      const nodeRect = node.getBoundingClientRect()
-      const areaRect = area.getBoundingClientRect()
-      setFloatingPos({
-        top: Math.max(0, nodeRect.top - areaRect.top - 40),
-        left: Math.max(0, nodeRect.left - areaRect.left),
-      })
-    }
-    update()
-    // Re-measure on scroll too — once zoomed in (see canvasZoom below) the
-    // canvas area itself scrolls to pan around, which this toolbar needs to
-    // follow or it visibly drifts away from its element.
-    const area = canvasAreaRef.current
-    area?.addEventListener('scroll', update)
-    return () => area?.removeEventListener('scroll', update)
-  }, [selectedId, device, elements])
-
   /** Pinch-to-zoom on the canvas — 1 = fit-to-width (the normal, unzoomed
-   * size), up to 3 = zoomed all the way in. Purely a magnifier: it grows the
-   * canvas's own real on-screen width (not just a cosmetic CSS transform),
-   * so .banner-editor__canvas-area's native scroll can pan around it once
-   * it's bigger than the visible box — see effectivePreviewWidth below. */
+   * size), up to 3 = zoomed all the way in. Grows the canvas's own real
+   * on-screen width (not just a cosmetic CSS transform — see
+   * effectivePreviewWidth below), same as before. Panning, though, is now a
+   * plain translate (panOffset) applied directly to canvas-wrap instead of
+   * native scroll: canvas-wrap is anchored with left: 50%/top: 0 (see its
+   * style below) and panOffset is added on top of that anchor. A transform
+   * is simple and always does exactly what it's told, regardless of flex/
+   * overflow layout details — driving a real scrollLeft/scrollTop instead
+   * depends on the browser agreeing an element actually overflows its
+   * container, which turned out not to be reliable here. */
   const [canvasZoom, setCanvasZoom] = useState(1)
   const canvasZoomRef = useRef(1)
+  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 })
   useEffect(() => {
     canvasZoomRef.current = canvasZoom
   }, [canvasZoom])
+  function resetZoom() {
+    setCanvasZoom(1)
+    setPanOffset({ x: 0, y: 0 })
+  }
   // Switching device while zoomed in would otherwise keep the same zoom/pan
   // position on a canvas that just changed shape — disorienting, so it
   // resets back to fit-to-width instead.
   useEffect(() => {
-    setCanvasZoom(1)
+    resetZoom()
   }, [device])
-  // The first frame canvasZoom goes above 1, the content suddenly grows
-  // past the viewport and (since it can no longer stay CSS-centered — see
-  // the canvas-wrap style below) snaps to its top-left corner. Centering the
-  // SCROLL POSITION right then (once per zoom "session" — not on every
-  // subsequent pinch step, which would fight the user's own panning) keeps
-  // the zoom feeling anchored on the banner instead of jumping to a corner.
-  const hasCenteredZoomRef = useRef(false)
-  useLayoutEffect(() => {
-    if (canvasZoom <= 1) {
-      hasCenteredZoomRef.current = false
-      return
-    }
-    if (hasCenteredZoomRef.current) return
-    const el = canvasAreaRef.current
-    if (!el) return
-    el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
-    el.scrollTop = (el.scrollHeight - el.clientHeight) / 2
-    hasCenteredZoomRef.current = true
-  }, [canvasZoom])
   useEffect(() => {
     const maybeEl = canvasAreaRef.current
     if (!maybeEl) return
@@ -953,17 +911,11 @@ export default function BannerEditor({
         e.preventDefault()
         const scale = dist(e.touches) / pinchStartDist
         setCanvasZoom(Math.min(3, Math.max(1, pinchStartZoom * scale)))
-        // Panning while zoomed: .banner-editor__canvas has touch-action:
-        // none (needed so a one-finger drag can move an element instead of
-        // the page scrolling under it), which also blocks the BROWSER's own
-        // native touch-to-scroll translation on canvasAreaRef — so native
-        // overflow:auto scrolling never kicks in here. Driving scrollLeft/
-        // scrollTop directly from the two-finger gesture sidesteps that
-        // entirely (JS-set scroll position isn't affected by touch-action).
         const m = mid(e.touches)
         if (lastMid) {
-          el.scrollLeft -= m.x - lastMid.x
-          el.scrollTop -= m.y - lastMid.y
+          const dx = m.x - lastMid.x
+          const dy = m.y - lastMid.y
+          setPanOffset((p) => ({ x: p.x + dx, y: p.y + dy }))
         }
         lastMid = m
       } else if (e.touches.length === 1 && panStart && panLast) {
@@ -973,8 +925,9 @@ export default function BannerEditor({
         }
         if (panActive) {
           e.preventDefault()
-          el.scrollLeft -= t.clientX - panLast.x
-          el.scrollTop -= t.clientY - panLast.y
+          const dx = t.clientX - panLast.x
+          const dy = t.clientY - panLast.y
+          setPanOffset((p) => ({ x: p.x + dx, y: p.y + dy }))
         }
         panLast = { x: t.clientX, y: t.clientY }
       }
@@ -1000,6 +953,37 @@ export default function BannerEditor({
       el.removeEventListener('touchcancel', onTouchEnd)
     }
   }, [])
+
+  /** Where the floating mini-toolbar (link/duplicate/lock/delete) sits on
+   * the canvas, just above the selected element — measured from its real
+   * rendered position (same elNodesRef map used for the snap guides and
+   * alignElement) relative to canvasAreaRef, so it tracks drags/resizes and
+   * device-tab switches without a separate layout system. */
+  const [floatingPos, setFloatingPos] = useState<{ top: number; left: number } | null>(null)
+  useLayoutEffect(() => {
+    if (!selectedId) {
+      setFloatingPos(null)
+      return
+    }
+    const node = elNodesRef.current.get(selectedId)
+    const area = canvasAreaRef.current
+    if (!node || !area) {
+      setFloatingPos(null)
+      return
+    }
+    const nodeRect = node.getBoundingClientRect()
+    const areaRect = area.getBoundingClientRect()
+    setFloatingPos({
+      top: Math.max(0, nodeRect.top - areaRect.top - 40),
+      left: Math.max(0, nodeRect.left - areaRect.left),
+    })
+    // panOffset/canvasZoom aren't read directly above, but both move/resize
+    // the element this is measuring (canvas-wrap's own transform) — without
+    // them here this would only re-measure on selection/device/content
+    // changes and visibly drift away from the element as soon as it's
+    // panned or zoomed.
+  }, [selectedId, device, elements, panOffset, canvasZoom])
+
   // Drives the "Desvincular"/"Vincular todos" buttons' own active state and
   // the persistent status line below them — otherwise the only feedback
   // that unlinking actually did something was the per-element toggle icon,
@@ -2134,34 +2118,25 @@ export default function BannerEditor({
       )}
 
       {canvasZoom > 1 && (
-        <button type="button" className="banner-editor__zoom-reset" onClick={() => setCanvasZoom(1)}>
+        <button type="button" className="banner-editor__zoom-reset" onClick={resetZoom}>
           {Math.round(canvasZoom * 100)}% ✕
         </button>
       )}
-      <div
-        ref={canvasAreaRef}
-        className="banner-editor__canvas-area"
-        style={{
-          // Centered at 1x (safe — nothing overflows yet). Once zoomed, the
-          // content outgrows the box on purpose, and centering a flex child
-          // that overflows a scrollable container is unreliable across
-          // browsers (part of the start can become unreachable by
-          // scrolling) — left/top-aligned instead, with scroll position
-          // centered once in JS right as zooming begins (see
-          // hasCenteredZoomRef above).
-          alignItems: canvasZoom === 1 ? 'center' : 'flex-start',
-          justifyContent: canvasZoom === 1 ? 'center' : 'flex-start',
-        }}
-      >
+      <div ref={canvasAreaRef} className="banner-editor__canvas-area">
       <div
         className="banner-editor__canvas-wrap"
         style={{
           width: effectivePreviewWidth,
           aspectRatio: resolvedDeviceRatios[device].ratio,
-          // canvas-area centers this itself now (flex) — flexShrink: 0 so a
-          // zoomed-in (deliberately too-wide-to-fit) width doesn't just get
-          // squeezed back down to fit, which would silently cancel zooming.
-          flexShrink: 0,
+          // Horizontally centered (left: 50% + the -50% half of the
+          // translate below), anchored to the TOP of the available space
+          // (not vertically centered) — same spot Canva's own canvas sits
+          // at. panOffset (driven by the pinch/one-finger pan above) is
+          // added on top of that anchor once zoomed in.
+          position: 'absolute',
+          left: '50%',
+          top: 0,
+          transform: `translate(calc(-50% + ${panOffset.x}px), ${panOffset.y}px)`,
         }}
       >
         <div

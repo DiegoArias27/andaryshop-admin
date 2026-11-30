@@ -4457,21 +4457,21 @@ img {
    every other section lives in a position: fixed sheet, is the room between
    the full-screen header and the bottom tabbar) — not just whatever height
    the banner's own aspect ratio happens to need, so there's real room for
-   the banner to sit centered in, and to actually grow into once zoomed
-   in (see canvasZoom) instead of being capped at some fraction of the
-   screen. overflow: auto is what lets zoomed content pan via scroll. */
+   the banner to sit in, and to actually grow into once zoomed in (see
+   canvasZoom) instead of being capped at some fraction of the screen. A
+   plain clipping viewport — canvas-wrap positions itself inside it (see its
+   own style, set inline) and panOffset moves it around via transform, so
+   nothing here depends on the browser's own scroll/overflow machinery. */
 .banner-editor__canvas-area {
-  position: relative; /* anchors .banner-editor__floating-actions to this box */
-  display: flex;
+  position: relative; /* anchors canvas-wrap, .banner-editor__floating-actions, etc. to this box */
   flex: 1;
   min-height: 0;
   width: 100%;
   min-width: 0;
-  overflow: auto;
+  overflow: hidden;
 }
 
 .banner-editor__canvas-wrap {
-  position: relative;
   overflow: hidden;
   border-radius: 12px;
   max-width: 100%;
