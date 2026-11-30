@@ -697,6 +697,12 @@ export default function BannerEditor({
   }
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  // The style toolbar for a text element has two "heavy" groups (font and
+  // fondo/borde) that together made for a long, cluttered wrapped row on a
+  // phone — split behind a small tab switcher instead so only one shows at
+  // a time; resets to "Texto" on a new selection so it never opens on a tab
+  // that doesn't make sense for whatever got picked next.
+  const [styleTab, setStyleTab] = useState<'texto' | 'fondo'>('texto')
   const [cropping, setCropping] = useState(false)
   // Double-click puts one element's text directly into edit mode — see the
   // contentEditable div below. Committed on blur (not on every keystroke),
@@ -743,6 +749,9 @@ export default function BannerEditor({
   }
 
   const selected = elements.find((el) => el.id === selectedId) ?? null
+  useEffect(() => {
+    setStyleTab('texto')
+  }, [selectedId])
   // Drives the "Desvincular"/"Vincular todos" buttons' own active state and
   // the persistent status line below them — otherwise the only feedback
   // that unlinking actually did something was the per-element toggle icon,
@@ -1369,6 +1378,28 @@ export default function BannerEditor({
               </div>
             </>
           ) : (
+          <>
+          <div className="banner-editor__style-tabs" role="tablist" aria-label="Grupo de estilo">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={styleTab === 'texto'}
+              className={`banner-editor__style-tab ${styleTab === 'texto' ? 'banner-editor__style-tab--active' : ''}`}
+              onClick={() => setStyleTab('texto')}
+            >
+              Texto
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={styleTab === 'fondo'}
+              className={`banner-editor__style-tab ${styleTab === 'fondo' ? 'banner-editor__style-tab--active' : ''}`}
+              onClick={() => setStyleTab('fondo')}
+            >
+              Fondo y borde
+            </button>
+          </div>
+          {styleTab === 'texto' && (
           <div className="banner-editor__toolbar-group">
             <select
               className="banner-editor__toolbar-select"
@@ -1417,7 +1448,7 @@ export default function BannerEditor({
           </div>
           )}
 
-          {selected.kind !== 'plaque' && (
+          {styleTab === 'texto' && (
           <div className="banner-editor__toolbar-group">
             <button
               type="button"
@@ -1438,7 +1469,7 @@ export default function BannerEditor({
           </div>
           )}
 
-          {selected.kind !== 'plaque' && selected.kind !== 'image' && (
+          {styleTab === 'fondo' && (
           <div className="banner-editor__toolbar-group">
             <button
               type="button"
@@ -1514,6 +1545,8 @@ export default function BannerEditor({
               />
             </label>
           </div>
+          )}
+          </>
           )}
 
           <div className="banner-editor__toolbar-group">

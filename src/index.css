@@ -4485,6 +4485,31 @@ img {
   padding-right: 0;
 }
 
+.banner-editor__style-tabs {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+  margin-bottom: 6px;
+}
+
+.banner-editor__style-tab {
+  flex: 1 1 auto;
+  border: 1px solid var(--gray-200);
+  background: var(--white);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--gray-500);
+  cursor: pointer;
+}
+
+.banner-editor__style-tab--active {
+  border-color: var(--black);
+  color: var(--black);
+  background: var(--gray-50);
+}
+
 .banner-editor__toolbar-btn {
   display: inline-flex;
   align-items: center;
