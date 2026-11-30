@@ -17,6 +17,7 @@ import ImageUploader from '../components/ImageUploader'
 import ImagePreview from '../components/ImagePreview'
 import ToggleSwitch from '../components/ToggleSwitch'
 import BannerEditor, { COLLECTION_DEVICE_RATIOS, seedBannerElements } from '../components/BannerEditor'
+import BannerEditorFullscreen from '../components/BannerEditorFullscreen'
 import { CheckSquareIcon, DragHandleIcon, SquareIcon } from '../components/icons'
 import ImageLightbox, { type LightboxImage } from '../components/ImageLightbox'
 import { productGallery } from '../utils/productGallery'
@@ -770,17 +771,19 @@ function CollectionForm({
             {showBannerEditor ? 'Cerrar editor de banner' : 'Editar banner'}
           </button>
           {showBannerEditor && (
-            <BannerEditor
-              imageUrl={draft.bannerImageUrl}
-              elements={draft.layoutElements}
-              onChange={(layoutElements) => setDraft((d) => ({ ...d, layoutElements }))}
-              collections={collections}
-              categories={categories}
-              onImageChange={(url) => setDraft((d) => ({ ...d, bannerImageUrl: url }))}
-              imageFocus={{ x: draft.imageFocusX, y: draft.imageFocusY }}
-              onImageFocusChange={(focus) => setDraft((d) => ({ ...d, imageFocusX: focus.x, imageFocusY: focus.y }))}
-              deviceRatios={COLLECTION_DEVICE_RATIOS}
-            />
+            <BannerEditorFullscreen title="Editar banner" onClose={() => setShowBannerEditor(false)}>
+              <BannerEditor
+                imageUrl={draft.bannerImageUrl}
+                elements={draft.layoutElements}
+                onChange={(layoutElements) => setDraft((d) => ({ ...d, layoutElements }))}
+                collections={collections}
+                categories={categories}
+                onImageChange={(url) => setDraft((d) => ({ ...d, bannerImageUrl: url }))}
+                imageFocus={{ x: draft.imageFocusX, y: draft.imageFocusY }}
+                onImageFocusChange={(focus) => setDraft((d) => ({ ...d, imageFocusX: focus.x, imageFocusY: focus.y }))}
+                deviceRatios={COLLECTION_DEVICE_RATIOS}
+              />
+            </BannerEditorFullscreen>
           )}
         </>
       )}

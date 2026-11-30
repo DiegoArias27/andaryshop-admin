@@ -4171,6 +4171,47 @@ img {
 
 /* ---------- Banner editor ---------- */
 
+/* Takes over the whole screen while editing a banner — Canva's own pattern
+   (tapping "Editar banner" opens a dedicated screen, not a cramped region of
+   a bigger page). Covers everything, including the admin's own sidebar/nav. */
+.banner-fullscreen-editor {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  background: var(--white);
+}
+
+.banner-fullscreen-editor__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--gray-200);
+  flex-shrink: 0;
+}
+
+.banner-fullscreen-editor__header h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--black);
+  flex: 1;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.banner-fullscreen-editor__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px;
+}
+
 .banner-editor {
   position: relative; /* anchors .banner-editor__sheet to this card's own bottom edge, not the viewport */
   display: flex;

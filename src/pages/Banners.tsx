@@ -5,6 +5,7 @@ import ImageUploader from '../components/ImageUploader'
 import ImagePreview from '../components/ImagePreview'
 import ToggleSwitch from '../components/ToggleSwitch'
 import BannerEditor, { PROMO_DEVICE_RATIOS, seedBannerElements, imageSizeHint } from '../components/BannerEditor'
+import BannerEditorFullscreen from '../components/BannerEditorFullscreen'
 import { ChevronRightIcon, DragHandleIcon } from '../components/icons'
 import { useToast } from '../hooks/useToast'
 import { useConfirm } from '../hooks/useConfirm'
@@ -805,7 +806,12 @@ export default function Banners() {
           </div>
         </div>
         {bannerEditingId === b.id && (
-          <div>
+          <BannerEditorFullscreen
+            title="Editar banner"
+            onClose={closeBannerEditorFor}
+            onSave={handleSaveBannerEditor}
+            saving={savingBanner}
+          >
             <div className="form-grid" style={{ marginBottom: 12 }}>
               <label className="form-field">
                 Título
@@ -846,15 +852,7 @@ export default function Banners() {
               deviceRatios={options?.deviceRatios}
             />
             {bannerError && <p className="form-error">{bannerError}</p>}
-            <div className="form-actions">
-              <button type="button" className="btn btn--ghost" onClick={closeBannerEditorFor}>
-                Cancelar
-              </button>
-              <button type="button" className="btn btn--accent" onClick={handleSaveBannerEditor} disabled={savingBanner}>
-                {savingBanner ? 'Guardando…' : 'Guardar banner'}
-              </button>
-            </div>
-          </div>
+          </BannerEditorFullscreen>
         )}
       </div>
     )
@@ -1080,22 +1078,24 @@ export default function Banners() {
                       {showHeroDraftEditor ? 'Cerrar editor de banner' : 'Editar banner'}
                     </button>
                     {showHeroDraftEditor && (
-                      <BannerEditor
-                        imageUrl={heroDraft.imageUrl}
-                        elements={heroDraft.layoutElements}
-                        onChange={(layoutElements) => setHeroDraft((d) => ({ ...d, layoutElements }))}
-                        collections={collections}
-                        categories={categories}
-                        onImageChange={(url) => setHeroDraft((d) => ({ ...d, imageUrl: url }))}
-                        imageFocus={{ x: heroDraft.imageFocusX, y: heroDraft.imageFocusY }}
-                        onImageFocusChange={(focus) => setHeroDraft((d) => ({ ...d, imageFocusX: focus.x, imageFocusY: focus.y }))}
-                        imageZoom={heroDraft.imageZoom}
-                        onImageZoomChange={(zoom) => setHeroDraft((d) => ({ ...d, imageZoom: zoom }))}
-                        scrimOpacity={heroDraft.scrimOpacity}
-                        onScrimOpacityChange={(opacity) => setHeroDraft((d) => ({ ...d, scrimOpacity: opacity }))}
-                        imageUrlMobile={heroDraft.imageUrlMobile}
-                        onImageUrlMobileChange={(url) => setHeroDraft((d) => ({ ...d, imageUrlMobile: url }))}
-                      />
+                      <BannerEditorFullscreen title="Editar banner" onClose={() => setShowHeroDraftEditor(false)}>
+                        <BannerEditor
+                          imageUrl={heroDraft.imageUrl}
+                          elements={heroDraft.layoutElements}
+                          onChange={(layoutElements) => setHeroDraft((d) => ({ ...d, layoutElements }))}
+                          collections={collections}
+                          categories={categories}
+                          onImageChange={(url) => setHeroDraft((d) => ({ ...d, imageUrl: url }))}
+                          imageFocus={{ x: heroDraft.imageFocusX, y: heroDraft.imageFocusY }}
+                          onImageFocusChange={(focus) => setHeroDraft((d) => ({ ...d, imageFocusX: focus.x, imageFocusY: focus.y }))}
+                          imageZoom={heroDraft.imageZoom}
+                          onImageZoomChange={(zoom) => setHeroDraft((d) => ({ ...d, imageZoom: zoom }))}
+                          scrimOpacity={heroDraft.scrimOpacity}
+                          onScrimOpacityChange={(opacity) => setHeroDraft((d) => ({ ...d, scrimOpacity: opacity }))}
+                          imageUrlMobile={heroDraft.imageUrlMobile}
+                          onImageUrlMobileChange={(url) => setHeroDraft((d) => ({ ...d, imageUrlMobile: url }))}
+                        />
+                      </BannerEditorFullscreen>
                     )}
                   </>
                 )}
@@ -1340,23 +1340,25 @@ export default function Banners() {
                       {showPromoDraftEditor ? 'Cerrar editor de banner' : 'Editar banner'}
                     </button>
                     {showPromoDraftEditor && (
-                      <BannerEditor
-                        imageUrl={promoDraft.imageUrl}
-                        elements={promoDraft.layoutElements}
-                        onChange={(layoutElements) => setPromoDraft((d) => ({ ...d, layoutElements }))}
-                        collections={collections}
-                        categories={categories}
-                        onImageChange={(url) => setPromoDraft((d) => ({ ...d, imageUrl: url }))}
-                        imageFocus={{ x: promoDraft.imageFocusX, y: promoDraft.imageFocusY }}
-                        onImageFocusChange={(focus) => setPromoDraft((d) => ({ ...d, imageFocusX: focus.x, imageFocusY: focus.y }))}
-                        imageZoom={promoDraft.imageZoom}
-                        onImageZoomChange={(zoom) => setPromoDraft((d) => ({ ...d, imageZoom: zoom }))}
-                        scrimOpacity={promoDraft.scrimOpacity}
-                        onScrimOpacityChange={(opacity) => setPromoDraft((d) => ({ ...d, scrimOpacity: opacity }))}
-                        imageUrlMobile={promoDraft.imageUrlMobile}
-                        onImageUrlMobileChange={(url) => setPromoDraft((d) => ({ ...d, imageUrlMobile: url }))}
-                        deviceRatios={PROMO_DEVICE_RATIOS}
-                      />
+                      <BannerEditorFullscreen title="Editar banner" onClose={() => setShowPromoDraftEditor(false)}>
+                        <BannerEditor
+                          imageUrl={promoDraft.imageUrl}
+                          elements={promoDraft.layoutElements}
+                          onChange={(layoutElements) => setPromoDraft((d) => ({ ...d, layoutElements }))}
+                          collections={collections}
+                          categories={categories}
+                          onImageChange={(url) => setPromoDraft((d) => ({ ...d, imageUrl: url }))}
+                          imageFocus={{ x: promoDraft.imageFocusX, y: promoDraft.imageFocusY }}
+                          onImageFocusChange={(focus) => setPromoDraft((d) => ({ ...d, imageFocusX: focus.x, imageFocusY: focus.y }))}
+                          imageZoom={promoDraft.imageZoom}
+                          onImageZoomChange={(zoom) => setPromoDraft((d) => ({ ...d, imageZoom: zoom }))}
+                          scrimOpacity={promoDraft.scrimOpacity}
+                          onScrimOpacityChange={(opacity) => setPromoDraft((d) => ({ ...d, scrimOpacity: opacity }))}
+                          imageUrlMobile={promoDraft.imageUrlMobile}
+                          onImageUrlMobileChange={(url) => setPromoDraft((d) => ({ ...d, imageUrlMobile: url }))}
+                          deviceRatios={PROMO_DEVICE_RATIOS}
+                        />
+                      </BannerEditorFullscreen>
                     )}
                   </>
                 )}
