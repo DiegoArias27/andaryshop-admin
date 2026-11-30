@@ -2145,7 +2145,19 @@ export default function BannerEditor({
           {Math.round(canvasZoom * 100)}% ✕
         </button>
       )}
-      <div ref={canvasAreaRef} className="banner-editor__canvas-area">
+      <div
+        ref={canvasAreaRef}
+        className="banner-editor__canvas-area"
+        // .banner-fullscreen-editor__body's own 14px side padding (there so
+        // the normal, unzoomed view doesn't sit flush against the screen
+        // edges) left the zoomed-in banner with that same gap down both
+        // sides instead of actually filling the screen's width. Canceled
+        // out here, only while zoomed, by pulling the box 14px left AND
+        // widening it by 28px (a negative margin alone doesn't widen a box
+        // with an explicit width like this one's own 100% — it would only
+        // shift it left, cutting the same 14px off the right side instead).
+        style={canvasZoom > 1 ? { marginLeft: -14, width: 'calc(100% + 28px)' } : undefined}
+      >
       <div
         ref={canvasWrapRef}
         className="banner-editor__canvas-wrap"
