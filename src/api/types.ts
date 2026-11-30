@@ -405,6 +405,15 @@ export interface BannerElement {
    * Independent of backgroundColor/borderColor so a color choice already
    * made isn't lost when toggling this off. */
   glass?: boolean
+  /** 0-100, default 100 (fully opaque) when unset — affects how this renders
+   * on the storefront too, not just the editor, so it lives on the shared
+   * type (see the twin field in frontend/src/api/types.ts). */
+  opacity?: number
+  /** Editor-only — prevents dragging/resizing this element on the canvas
+   * until unlocked again. Purely a workflow aid for the admin; doesn't
+   * affect how the banner renders on the storefront at all, so this field
+   * doesn't exist on the frontend's own copy of this type. */
+  locked?: boolean
   /** 'left' (default when unset): xPct is the box's left edge, as always.
    * 'center': xPct is the box's horizontal CENTER instead (rendered via a
    * -50% transform), so the element stays truly centered regardless of how

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { BannerDevice, BannerDeviceLayout, BannerElement, BannerTemplateData, BannerTemplateRecord, Category, Collection } from '../api/types'
 import { resolveDeviceLayout } from '../api/types'
 import { api } from '../api/client'
@@ -10,16 +10,23 @@ import {
   AlignLeftIcon,
   BoldIcon,
   BorderBoxIcon,
+  CloseIcon,
+  CopyIcon,
   CropIcon,
   DropletIcon,
   FillBoxIcon,
   FontIcon,
   GridIcon,
+  ImageIcon,
+  LayersIcon,
   LinkIcon,
+  LockIcon,
   MoveIcon,
+  PlusIcon,
   TextSizeIcon,
   TrashIcon,
   UnlinkIcon,
+  UnlockIcon,
 } from './icons'
 
 const FONT_OPTIONS = [
@@ -201,9 +208,11 @@ export function bannerElementStyle(el: BannerElement, layout: BannerDeviceLayout
       boxShadow: shadow ? shadowCss(shadow) : undefined,
       border: el.borderColor ? `${cqw(layout.borderWidth ?? 1, device)} solid ${el.borderColor}` : undefined,
       transform: el.align === 'center' ? 'translateX(-50%)' : undefined,
+      opacity: el.opacity != null ? el.opacity / 100 : undefined,
     }
   }
   const style: CSSProperties = {
+    opacity: el.opacity != null ? el.opacity / 100 : undefined,
     color: el.color,
     fontFamily: el.fontFamily,
     fontSize: cqw(layout.fontSize, device),
@@ -597,6 +606,50 @@ function buildTemplateFromElements(elements: BannerElement[]): BannerTemplateDat
   return data
 }
 
+/** The shop's own established brand colors (same :root values as
+ * frontend/src/index.css, light mode) — a row of one-tap swatches shown next
+ * to every raw color picker in this editor, Canva's own "Kit de Marca"
+ * idea, so picking the shop's actual red/black doesn't mean eyeballing it in
+ * the system color dialog every time. */
+const BRAND_COLORS = ['#0d0d0d', '#ffffff', '#dc1c18', '#8a1310', '#b45f06', '#2563eb']
+
+function BrandColorSwatches({ onPick }: { onPick: (hex: string) => void }) {
+  return (
+    <div className="banner-editor__brand-swatches">
+      {BRAND_COLORS.map((hex) => (
+        <button
+          key={hex}
+          type="button"
+          className="banner-editor__brand-swatch"
+          style={{ backgroundColor: hex }}
+          title={hex}
+          onClick={() => onPick(hex)}
+        />
+      ))}
+    </div>
+  )
+}
+
+/** A bottom sheet anchored to this editor's own card (not a portal to
+ * document.body — this isn't a full-screen modal, it's one section of a
+ * page that scrolls on its own), matching the mobile pattern from Canva's
+ * own app: a fixed tab bar opens a panel that slides up from the bottom
+ * instead of everything living stacked around the canvas at once. */
+function BannerEditorSheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <div className="banner-editor__sheet">
+      <div className="banner-editor__sheet-handle" />
+      <div className="banner-editor__sheet-header">
+        <h3>{title}</h3>
+        <button type="button" className="icon-btn icon-btn--ghost" onClick={onClose} aria-label="Cerrar">
+          <CloseIcon width={16} height={16} />
+        </button>
+      </div>
+      <div className="banner-editor__sheet-body">{children}</div>
+    </div>
+  )
+}
+
 export default function BannerEditor({
   imageUrl,
   elements,
@@ -697,12 +750,20 @@ export default function BannerEditor({
   }
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  // The style toolbar for a text element has two "heavy" groups (font and
-  // fondo/borde) that together made for a long, cluttered wrapped row on a
-  // phone — split behind a small tab switcher instead so only one shows at
-  // a time; resets to "Texto" on a new selection so it never opens on a tab
-  // that doesn't make sense for whatever got picked next.
-  const [styleTab, setStyleTab] = useState<'texto' | 'fondo'>('texto')
+  // The style toolbar for a text element has "heavy" groups (font,
+  // fondo/borde, posición avanzada) that together made for a long, cluttered
+  // wrapped row on a phone — split behind a small tab switcher instead so
+  // only one shows at a time; resets to "Texto" on a new selection so it
+  // never opens on a tab that doesn't make sense for whatever got picked
+  // next.
+  const [styleTab, setStyleTab] = useState<'texto' | 'fondo' | 'posicion'>('texto')
+  // Which bottom sheet is open — Canva's own mobile pattern (see the 13
+  // screenshots the user sent): a fixed tab bar at the bottom opens a sheet
+  // with that category's controls, instead of everything stacked around the
+  // canvas at once. 'estilo' is driven by selection (see the effect below),
+  // not by tapping a tab bar button — selecting an element opens it, and
+  // its own close button deselects instead of just closing the sheet.
+  const [activeSheet, setActiveSheet] = useState<'plantillas' | 'agregar' | 'fondo' | 'estilo' | null>(null)
   const [cropping, setCropping] = useState(false)
   // Double-click puts one element's text directly into edit mode — see the
   // contentEditable div below. Committed on blur (not on every keystroke),
@@ -751,7 +812,33 @@ export default function BannerEditor({
   const selected = elements.find((el) => el.id === selectedId) ?? null
   useEffect(() => {
     setStyleTab('texto')
+    setActiveSheet((prev) => (selectedId ? 'estilo' : prev === 'estilo' ? null : prev))
   }, [selectedId])
+
+  /** Where the floating mini-toolbar (link/duplicate/lock/delete) sits on
+   * the canvas, just above the selected element — measured from its real
+   * rendered position (same elNodesRef map used for the snap guides and
+   * alignElement) relative to canvasAreaRef, so it tracks drags/resizes and
+   * device-tab switches without a separate layout system. */
+  const [floatingPos, setFloatingPos] = useState<{ top: number; left: number } | null>(null)
+  useLayoutEffect(() => {
+    if (!selectedId) {
+      setFloatingPos(null)
+      return
+    }
+    const node = elNodesRef.current.get(selectedId)
+    const area = canvasAreaRef.current
+    if (!node || !area) {
+      setFloatingPos(null)
+      return
+    }
+    const nodeRect = node.getBoundingClientRect()
+    const areaRect = area.getBoundingClientRect()
+    setFloatingPos({
+      top: Math.max(0, nodeRect.top - areaRect.top - 40),
+      left: Math.max(0, nodeRect.left - areaRect.left),
+    })
+  }, [selectedId, device, elements])
   // Drives the "Desvincular"/"Vincular todos" buttons' own active state and
   // the persistent status line below them — otherwise the only feedback
   // that unlinking actually did something was the per-element toggle icon,
@@ -810,6 +897,65 @@ export default function BannerEditor({
     if (selectedId === id) setSelectedId(null)
   }
 
+  function duplicateElement(id: string) {
+    const el = elements.find((e) => e.id === id)
+    if (!el) return
+    const offset = (l: BannerDeviceLayout) => ({ ...l, xPct: clampPct(l.xPct + 4), yPct: clampPct(l.yPct + 4) })
+    const clone: BannerElement = {
+      ...el,
+      id: newElementId(),
+      locked: false,
+      layouts: el.layouts
+        ? { desktop: offset(el.layouts.desktop), tablet: offset(el.layouts.tablet), mobile: offset(el.layouts.mobile) }
+        : undefined,
+    }
+    onChange([...elements, clone])
+    setSelectedId(clone.id)
+  }
+
+  function toggleLocked(id: string) {
+    onChange(elements.map((el) => (el.id === id ? { ...el, locked: !el.locked } : el)))
+  }
+
+  // No explicit z-index field — render order IS stacking order (see
+  // BannerLayoutElements.tsx on the storefront, which maps `elements` as-is
+  // with no z-index either), so "layer" is just moving this element to the
+  // end/start of the array.
+  function bringToFront(id: string) {
+    const el = elements.find((e) => e.id === id)
+    if (!el) return
+    onChange([...elements.filter((e) => e.id !== id), el])
+  }
+
+  function sendToBack(id: string) {
+    const el = elements.find((e) => e.id === id)
+    if (!el) return
+    onChange([el, ...elements.filter((e) => e.id !== id)])
+  }
+
+  /** 'center' just reuses the existing align:'center' (xPct becomes the
+   * box's own center, via its -50% transform). 'left'/'right' measure the
+   * element's REAL rendered width (via elNodesRef, the same map already
+   * kept for the snap guides) to place its edge precisely — falls back to a
+   * plain margin if that node isn't mounted yet for some reason. */
+  function alignElement(id: string, to: 'left' | 'center' | 'right') {
+    if (to === 'center') {
+      updateElement(id, { align: 'center' })
+      updateDeviceLayout(id, { xPct: 50 })
+      return
+    }
+    const node = elNodesRef.current.get(id)
+    const canvasWidth = containerRef.current?.getBoundingClientRect().width
+    if (!node || !canvasWidth) {
+      updateElement(id, { align: 'left' })
+      updateDeviceLayout(id, { xPct: to === 'left' ? 4 : 70 })
+      return
+    }
+    const widthPct = (node.getBoundingClientRect().width / canvasWidth) * 100
+    updateElement(id, { align: 'left' })
+    updateDeviceLayout(id, { xPct: to === 'left' ? 4 : clampPct(96 - widthPct) })
+  }
+
   function addTextBox() {
     const el = newTextBox()
     onChange([...elements, el])
@@ -858,6 +1004,11 @@ export default function BannerEditor({
       return
     }
     lastClickRef.current = { id: el.id, time: now }
+
+    // Locked elements can still be selected/clicked (so they can be
+    // unlocked again from the floating toolbar) — they just can't be
+    // dragged.
+    if (el.locked) return
 
     const container = containerRef.current
     if (!container) return
@@ -1035,76 +1186,77 @@ export default function BannerEditor({
 
   return (
     <div className="banner-editor">
-      <div className="banner-editor__templates">
-        <span className="banner-editor__templates-label">
-          <GridIcon width={16} height={16} /> Plantilla:
-        </span>
-        <button
-          type="button"
-          className="btn btn--ghost btn--sm"
-          onClick={() => onChange(applyTemplate(elements, CLASSIC_TEMPLATE, deviceRatios))}
-        >
-          {CLASSIC_TEMPLATE.name}
-        </button>
-        {savedTemplates.map((t) => (
-          <span key={t.id} className="banner-editor__saved-template">
+      {activeSheet === 'plantillas' && (
+        <BannerEditorSheet title="Plantillas" onClose={() => setActiveSheet(null)}>
+          <div className="banner-editor__templates">
             <button
               type="button"
               className="btn btn--ghost btn--sm"
-              onClick={() => onChange(applyTemplate(elements, { id: `saved-${t.id}`, name: t.name, ...t.preset_json }, deviceRatios))}
+              onClick={() => onChange(applyTemplate(elements, CLASSIC_TEMPLATE, deviceRatios))}
             >
-              {t.name}
+              {CLASSIC_TEMPLATE.name}
             </button>
-            <button
-              type="button"
-              className="icon-btn icon-btn--ghost banner-editor__saved-template-delete"
-              onClick={() => handleDeleteTemplate(t.id)}
-              aria-label={`Eliminar plantilla ${t.name}`}
-              title="Eliminar plantilla"
-            >
-              <TrashIcon width={13} height={13} />
-            </button>
-          </span>
-        ))}
-        {showSaveForm ? (
-          <form
-            className="banner-editor__save-template-form"
-            onSubmit={(e) => {
-              e.preventDefault()
-              handleSaveTemplate()
-            }}
-          >
-            <input
-              value={saveName}
-              onChange={(e) => setSaveName(e.target.value)}
-              placeholder="Nombre de la plantilla"
-              autoFocus
-            />
-            <button type="submit" className="btn btn--accent btn--sm" disabled={savingTemplate || !saveName.trim()}>
-              Guardar
-            </button>
-            <button
-              type="button"
-              className="btn btn--ghost btn--sm"
-              onClick={() => {
-                setShowSaveForm(false)
-                setSaveName('')
-              }}
-            >
-              Cancelar
-            </button>
-          </form>
-        ) : (
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowSaveForm(true)}>
-            + Guardar como plantilla
-          </button>
-        )}
-        <p className="page-block__hint">
-          Reacomoda etiqueta, título, subtítulo y botón principal a un diseño ya armado — puedes seguir ajustando
-          cada uno después. No mueve cuadros de texto ni botones extra que ya hayas agregado. Cuando dejes uno como
-          te gusta, guárdalo como plantilla para reusarlo en otros banners.
-        </p>
-      </div>
+            {savedTemplates.map((t) => (
+              <span key={t.id} className="banner-editor__saved-template">
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  onClick={() => onChange(applyTemplate(elements, { id: `saved-${t.id}`, name: t.name, ...t.preset_json }, deviceRatios))}
+                >
+                  {t.name}
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn icon-btn--ghost banner-editor__saved-template-delete"
+                  onClick={() => handleDeleteTemplate(t.id)}
+                  aria-label={`Eliminar plantilla ${t.name}`}
+                  title="Eliminar plantilla"
+                >
+                  <TrashIcon width={13} height={13} />
+                </button>
+              </span>
+            ))}
+            {showSaveForm ? (
+              <form
+                className="banner-editor__save-template-form"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  handleSaveTemplate()
+                }}
+              >
+                <input
+                  value={saveName}
+                  onChange={(e) => setSaveName(e.target.value)}
+                  placeholder="Nombre de la plantilla"
+                  autoFocus
+                />
+                <button type="submit" className="btn btn--accent btn--sm" disabled={savingTemplate || !saveName.trim()}>
+                  Guardar
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  onClick={() => {
+                    setShowSaveForm(false)
+                    setSaveName('')
+                  }}
+                >
+                  Cancelar
+                </button>
+              </form>
+            ) : (
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowSaveForm(true)}>
+                + Guardar como plantilla
+              </button>
+            )}
+            <p className="page-block__hint">
+              Reacomoda etiqueta, título, subtítulo y botón principal a un diseño ya armado — puedes seguir ajustando
+              cada uno después. No mueve cuadros de texto ni botones extra que ya hayas agregado. Cuando dejes uno
+              como te gusta, guárdalo como plantilla para reusarlo en otros banners.
+            </p>
+          </div>
+        </BannerEditorSheet>
+      )}
 
       <div className="banner-editor__device-tabs">
         {DEVICE_ORDER.map((d) => (
@@ -1143,147 +1295,143 @@ export default function BannerEditor({
             — cada dispositivo se edita por separado
           </span>
         )}
-        {onImageChange && (
-          <>
-            <span className="banner-editor__device-tabs-sep" />
-            <ImageUploader variant="inline" label="Cambiar imagen" sizeHint={imageSizeHint(deviceRatios, device)} onUploaded={onImageChange} />
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setCropping(true)}>
-              <CropIcon width={14} height={14} /> Recortar imagen
-            </button>
-          </>
-        )}
       </div>
 
-      {onImageUrlMobileChange && device === 'mobile' && (
-        <div className="banner-editor__device-tabs">
-          <span
-            className="banner-editor__templates-label"
-            title="Una sola foto no siempre se ve bien tanto en un banner ancho de escritorio como en uno angosto de móvil — sube aquí una versión recortada específicamente para móvil (opcional). Si no subes nada, se usa la misma foto de arriba."
-          >
-            Imagen para móvil (opcional):
-          </span>
-          <ImageUploader
-            variant="inline"
-            label={imageUrlMobile ? 'Cambiar' : '+ Subir para móvil'}
-            sizeHint={imageSizeHint(deviceRatios, 'mobile')}
-            onUploaded={onImageUrlMobileChange}
-          />
-          {imageUrlMobile && (
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => onImageUrlMobileChange(null)}>
-              Quitar (usar la de escritorio)
-            </button>
-          )}
-        </div>
-      )}
-
-      {onImageFocusChange && (
-        <div className="banner-editor__device-tabs">
-          <span className="banner-editor__templates-label">
-            <MoveIcon width={16} height={16} /> Posición de la imagen:
-          </span>
-          <label className="banner-editor__toolbar-num" title="Horizontal">
-            H
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={imageFocus?.x ?? 50}
-              onChange={(e) => onImageFocusChange({ x: Number(e.target.value), y: imageFocus?.y ?? 50 })}
-            />
-          </label>
-          <label className="banner-editor__toolbar-num" title="Vertical">
-            V
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={imageFocus?.y ?? 50}
-              onChange={(e) => onImageFocusChange({ x: imageFocus?.x ?? 50, y: Number(e.target.value) })}
-            />
-          </label>
-          {(imageFocus?.x !== 50 || imageFocus?.y !== 50) && (
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => onImageFocusChange({ x: 50, y: 50 })}>
-              Centrar
-            </button>
-          )}
-          {onImageZoomChange && (
-            <>
-              <label className="banner-editor__toolbar-num" title="Tamaño de la foto dentro del cuadro — bájalo si se recorta y quieres verla completa">
-                Tamaño
-                <input
-                  type="range"
-                  min="30"
-                  max="150"
-                  value={imageZoom && imageZoom > 0 ? imageZoom : 100}
-                  onChange={(e) => onImageZoomChange(Number(e.target.value))}
-                />
-              </label>
-              <button
-                type="button"
-                title="Ajusta la foto para que se vea COMPLETA sin recortar, en cualquier tamaño de pantalla — deja franjas del fondo a los lados o arriba/abajo donde no alcanza a llenar el cuadro. Recomendado si la foto tiene texto o precios que no deben cortarse (ej. un flyer)."
-                className={`btn btn--ghost btn--sm ${imageZoom === 0 ? 'banner-editor__toolbar-btn--active' : ''}`}
-                onClick={() => onImageZoomChange(imageZoom === 0 ? null : 0)}
-              >
-                Ajustar completa
+      {activeSheet === 'fondo' && (
+        <BannerEditorSheet title="Fondo" onClose={() => setActiveSheet(null)}>
+          {onImageChange && (
+            <div className="banner-editor__device-tabs">
+              <ImageUploader variant="inline" label="Cambiar imagen" sizeHint={imageSizeHint(deviceRatios, device)} onUploaded={onImageChange} />
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setCropping(true)}>
+                <CropIcon width={14} height={14} /> Recortar imagen
               </button>
-              {imageZoom != null && (
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => onImageZoomChange(null)}>
-                  Restablecer
+            </div>
+          )}
+
+          {onImageUrlMobileChange && device === 'mobile' && (
+            <div className="banner-editor__device-tabs">
+              <span
+                className="banner-editor__templates-label"
+                title="Una sola foto no siempre se ve bien tanto en un banner ancho de escritorio como en uno angosto de móvil — sube aquí una versión recortada específicamente para móvil (opcional). Si no subes nada, se usa la misma foto de arriba."
+              >
+                Imagen para móvil (opcional):
+              </span>
+              <ImageUploader
+                variant="inline"
+                label={imageUrlMobile ? 'Cambiar' : '+ Subir para móvil'}
+                sizeHint={imageSizeHint(deviceRatios, 'mobile')}
+                onUploaded={onImageUrlMobileChange}
+              />
+              {imageUrlMobile && (
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => onImageUrlMobileChange(null)}>
+                  Quitar (usar la de escritorio)
                 </button>
               )}
-            </>
+            </div>
           )}
-          {onScrimOpacityChange && (
-            <>
-              <label className="banner-editor__toolbar-num" title="Qué tan oscurecida se ve la foto detrás del texto — bájalo si se ve muy tenue/opaca, súbelo si el texto no se lee bien">
-                <span style={{ fontSize: 11, fontWeight: 600 }}>Oscurecer</span>
+
+          {onImageFocusChange && (
+            <div className="banner-editor__device-tabs">
+              <span className="banner-editor__templates-label">
+                <MoveIcon width={16} height={16} /> Posición de la imagen:
+              </span>
+              <label className="banner-editor__toolbar-num" title="Horizontal">
+                H
                 <input
                   type="range"
                   min="0"
-                  max="150"
-                  value={scrimOpacity ?? 100}
-                  onChange={(e) => onScrimOpacityChange(Number(e.target.value))}
+                  max="100"
+                  value={imageFocus?.x ?? 50}
+                  onChange={(e) => onImageFocusChange({ x: Number(e.target.value), y: imageFocus?.y ?? 50 })}
                 />
               </label>
-              {scrimOpacity != null && (
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => onScrimOpacityChange(null)}>
-                  Restablecer
+              <label className="banner-editor__toolbar-num" title="Vertical">
+                V
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={imageFocus?.y ?? 50}
+                  onChange={(e) => onImageFocusChange({ x: imageFocus?.x ?? 50, y: Number(e.target.value) })}
+                />
+              </label>
+              {(imageFocus?.x !== 50 || imageFocus?.y !== 50) && (
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => onImageFocusChange({ x: 50, y: 50 })}>
+                  Centrar
                 </button>
               )}
-            </>
+              {onImageZoomChange && (
+                <>
+                  <label className="banner-editor__toolbar-num" title="Tamaño de la foto dentro del cuadro — bájalo si se recorta y quieres verla completa">
+                    Tamaño
+                    <input
+                      type="range"
+                      min="30"
+                      max="150"
+                      value={imageZoom && imageZoom > 0 ? imageZoom : 100}
+                      onChange={(e) => onImageZoomChange(Number(e.target.value))}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    title="Ajusta la foto para que se vea COMPLETA sin recortar, en cualquier tamaño de pantalla — deja franjas del fondo a los lados o arriba/abajo donde no alcanza a llenar el cuadro. Recomendado si la foto tiene texto o precios que no deben cortarse (ej. un flyer)."
+                    className={`btn btn--ghost btn--sm ${imageZoom === 0 ? 'banner-editor__toolbar-btn--active' : ''}`}
+                    onClick={() => onImageZoomChange(imageZoom === 0 ? null : 0)}
+                  >
+                    Ajustar completa
+                  </button>
+                  {imageZoom != null && (
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => onImageZoomChange(null)}>
+                      Restablecer
+                    </button>
+                  )}
+                </>
+              )}
+              {onScrimOpacityChange && (
+                <>
+                  <label className="banner-editor__toolbar-num" title="Qué tan oscurecida se ve la foto detrás del texto — bájalo si se ve muy tenue/opaca, súbelo si el texto no se lee bien">
+                    <span style={{ fontSize: 11, fontWeight: 600 }}>Oscurecer</span>
+                    <input
+                      type="range"
+                      min="0"
+                      max="150"
+                      value={scrimOpacity ?? 100}
+                      onChange={(e) => onScrimOpacityChange(Number(e.target.value))}
+                    />
+                  </label>
+                  {scrimOpacity != null && (
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => onScrimOpacityChange(null)}>
+                      Restablecer
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
           )}
-        </div>
-      )}
-      {onImageZoomChange && imageZoom === 0 && (
-        <p className="page-block__hint" style={{ marginTop: -6 }}>
-          "Ajustar completa" activo: la foto se ve entera en todos los tamaños de pantalla (móvil, tablet, escritorio),
-          incluso si su forma no coincide con la del banner — deja franjas del fondo donde no alcanza a cubrir.
-        </p>
-      )}
-      {onImageZoomChange && imageZoom != null && imageZoom !== 0 && (
-        <p className="page-block__hint" style={{ marginTop: -6 }}>
-          Con un tamaño menor a 100% se ve más foto (menos recorte), dejando fondo negro alrededor donde no alcanza a
-          cubrir el cuadro — pero esto no se ajusta solo por tamaño de pantalla; si tu foto es muy distinta de forma al
-          banner (como un flyer), usa "Ajustar completa" en vez de este control.
-        </p>
+          {onImageZoomChange && imageZoom === 0 && (
+            <p className="page-block__hint" style={{ marginTop: -6 }}>
+              "Ajustar completa" activo: la foto se ve entera en todos los tamaños de pantalla (móvil, tablet,
+              escritorio), incluso si su forma no coincide con la del banner — deja franjas del fondo donde no
+              alcanza a cubrir.
+            </p>
+          )}
+          {onImageZoomChange && imageZoom != null && imageZoom !== 0 && (
+            <p className="page-block__hint" style={{ marginTop: -6 }}>
+              Con un tamaño menor a 100% se ve más foto (menos recorte), dejando fondo negro alrededor donde no
+              alcanza a cubrir el cuadro — pero esto no se ajusta solo por tamaño de pantalla; si tu foto es muy
+              distinta de forma al banner (como un flyer), usa "Ajustar completa" en vez de este control.
+            </p>
+          )}
+        </BannerEditorSheet>
       )}
 
       {cropping && onImageChange && (
         <ImageCropModal imageUrl={imageUrl} onCancel={() => setCropping(false)} onSave={handleCropSave} />
       )}
 
-      {/* Canva-style compact icon toolbar for the selected element, right
-          above the canvas — replaces a long vertical form of labeled
-          fields with icon buttons/inline controls grouped by what they do.
-          Always rendered (even with nothing selected, as an empty-state
-          hint instead) so the canvas below never shifts position the
-          moment something gets selected — otherwise a real double-click
-          can miss its second click entirely, since the layout reflow from
-          the toolbar appearing moves the target out from under the
-          still-stationary cursor between the two clicks. */}
-      <div className="banner-editor__toolbar" role="toolbar" aria-label="Estilo del elemento">
-        {selected && selectedLayout ? (
-          <>
+      {activeSheet === 'estilo' && selected && selectedLayout && (
+      <BannerEditorSheet title={KIND_LABELS[selected.kind]} onClose={() => setSelectedId(null)}>
+      <div role="toolbar" aria-label="Estilo del elemento">
           {selected.kind === 'plaque' ? (
             <div className="banner-editor__toolbar-group">
               <label className="banner-editor__toolbar-num" title="Tamaño de la tarjeta">
@@ -1376,6 +1524,24 @@ export default function BannerEditor({
                   onUploaded={(url) => updateElement(selected.id, { imageUrl: url })}
                 />
               </div>
+              <div className="banner-editor__toolbar-group">
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => bringToFront(selected.id)}>
+                  <LayersIcon width={14} height={14} /> Traer al frente
+                </button>
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => sendToBack(selected.id)}>
+                  <LayersIcon width={14} height={14} /> Enviar atrás
+                </button>
+                <label className="banner-editor__toolbar-num" title="Transparencia (100 = opaco, 0 = invisible)">
+                  <span style={{ fontSize: 11, fontWeight: 600 }}>Transparencia</span>
+                  <NumberField
+                    key={selected.id}
+                    min={0}
+                    max={100}
+                    value={selected.opacity ?? 100}
+                    onValueChange={(n) => updateElement(selected.id, { opacity: n })}
+                  />
+                </label>
+              </div>
             </>
           ) : (
           <>
@@ -1397,6 +1563,15 @@ export default function BannerEditor({
               onClick={() => setStyleTab('fondo')}
             >
               Fondo y borde
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={styleTab === 'posicion'}
+              className={`banner-editor__style-tab ${styleTab === 'posicion' ? 'banner-editor__style-tab--active' : ''}`}
+              onClick={() => setStyleTab('posicion')}
+            >
+              Posición
             </button>
           </div>
           {styleTab === 'texto' && (
@@ -1435,6 +1610,7 @@ export default function BannerEditor({
               <FontIcon width={16} height={16} />
               <input type="color" value={selected.color} onChange={(e) => updateElement(selected.id, { color: e.target.value })} />
             </label>
+            <BrandColorSwatches onPick={(hex) => updateElement(selected.id, { color: hex })} />
             <label className="banner-editor__toolbar-num" title="Nivel de sombra de texto (0 = sin sombra, 5 = máxima)">
               <span style={{ fontSize: 11, fontWeight: 600 }}>Sombra</span>
               <NumberField
@@ -1480,13 +1656,16 @@ export default function BannerEditor({
               <FillBoxIcon width={16} height={16} /> Fondo
             </button>
             {selected.backgroundColor != null && (
-              <input
-                type="color"
-                className="banner-editor__toolbar-color-only"
-                value={selected.backgroundColor}
-                onChange={(e) => updateElement(selected.id, { backgroundColor: e.target.value })}
-                title="Tono del fondo"
-              />
+              <>
+                <input
+                  type="color"
+                  className="banner-editor__toolbar-color-only"
+                  value={selected.backgroundColor}
+                  onChange={(e) => updateElement(selected.id, { backgroundColor: e.target.value })}
+                  title="Tono del fondo"
+                />
+                <BrandColorSwatches onPick={(hex) => updateElement(selected.id, { backgroundColor: hex })} />
+              </>
             )}
             <button
               type="button"
@@ -1546,26 +1725,52 @@ export default function BannerEditor({
             </label>
           </div>
           )}
+
+          {styleTab === 'posicion' && (
+            <div className="banner-editor__toolbar-group">
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => bringToFront(selected.id)}>
+                <LayersIcon width={14} height={14} /> Traer al frente
+              </button>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => sendToBack(selected.id)}>
+                <LayersIcon width={14} height={14} /> Enviar atrás
+              </button>
+            </div>
+          )}
+          {styleTab === 'posicion' && (
+            <div className="banner-editor__toolbar-group">
+              <button type="button" className="banner-editor__toolbar-btn" title="Alinear a la izquierda" onClick={() => alignElement(selected.id, 'left')}>
+                <AlignLeftIcon width={16} height={16} />
+              </button>
+              <button type="button" className="banner-editor__toolbar-btn" title="Centrar en la página" onClick={() => alignElement(selected.id, 'center')}>
+                <AlignCenterIcon width={16} height={16} />
+              </button>
+              <button
+                type="button"
+                className="banner-editor__toolbar-btn"
+                title="Alinear a la derecha"
+                style={{ transform: 'scaleX(-1)' }}
+                onClick={() => alignElement(selected.id, 'right')}
+              >
+                <AlignLeftIcon width={16} height={16} />
+              </button>
+            </div>
+          )}
+          {styleTab === 'posicion' && (
+            <div className="banner-editor__toolbar-group">
+              <label className="banner-editor__toolbar-num" title="Transparencia del elemento (100 = opaco, 0 = invisible)">
+                <span style={{ fontSize: 11, fontWeight: 600 }}>Transparencia</span>
+                <NumberField
+                  key={selected.id}
+                  min={0}
+                  max={100}
+                  value={selected.opacity ?? 100}
+                  onValueChange={(n) => updateElement(selected.id, { opacity: n })}
+                />
+              </label>
+            </div>
+          )}
           </>
           )}
-
-          <div className="banner-editor__toolbar-group">
-            <button
-              type="button"
-              title={selected.linked !== false ? 'Vinculado en los tres dispositivos — clic para editar cada uno por separado' : 'Desvinculado — clic para volver a usar la misma posición y tamaño en los tres'}
-              className={`banner-editor__toolbar-btn ${selected.linked !== false ? 'banner-editor__toolbar-btn--active' : ''}`}
-              onClick={() => setLinked(selected.id, selected.linked === false)}
-            >
-              {selected.linked !== false ? <LinkIcon width={16} height={16} /> : <UnlinkIcon width={16} height={16} />}
-            </button>
-            <button type="button" title="Eliminar" className="banner-editor__toolbar-btn" onClick={() => removeElement(selected.id)}>
-              <TrashIcon width={16} height={16} />
-            </button>
-          </div>
-          </>
-        ) : (
-          <p className="page-block__hint">Selecciona un elemento para editar su estilo.</p>
-        )}
       </div>
 
       {selected?.linked === false && (
@@ -1573,6 +1778,104 @@ export default function BannerEditor({
           Editando solo {resolvedDeviceRatios[device].label} — cambia de pestaña arriba para ajustar los otros tamaños por
           separado.
         </p>
+      )}
+
+      <div className="banner-editor__text-row">
+      {selected.kind === 'plaque' ? (
+        <div className="form-grid">
+          <label className="form-field">
+            Línea del paquete
+            <input value={selected.text} onChange={(e) => updateElement(selected.id, { text: e.target.value })} placeholder="Paquete de 4 Playeras" />
+          </label>
+          <label className="form-field">
+            Precio
+            <input
+              value={selected.priceText ?? ''}
+              onChange={(e) => updateElement(selected.id, { priceText: e.target.value })}
+              placeholder="$1,360"
+            />
+          </label>
+          <label className="form-field">
+            Leyenda (opcional)
+            <input
+              value={selected.captionText ?? ''}
+              onChange={(e) => updateElement(selected.id, { captionText: e.target.value })}
+              placeholder="(Cada prenda a $340 c/u)"
+            />
+          </label>
+        </div>
+      ) : selected.kind !== 'image' ? (
+        <label className="form-field">
+          Texto — {KIND_LABELS[selected.kind]}
+          <input value={selected.text} onChange={(e) => updateElement(selected.id, { text: e.target.value })} />
+        </label>
+      ) : null}
+
+      {selected.kind === 'button' && (
+        <div className="form-grid">
+          <label className="form-field">
+            El botón lleva a
+            <select
+              value={selected.linkType ?? 'catalog'}
+              onChange={(e) => {
+                const linkType = e.target.value as NonNullable<BannerElement['linkType']>
+                updateElement(selected.id, { linkType, collectionSlug: null, categorySlug: null, url: null })
+              }}
+            >
+              <option value="catalog">Catálogo general</option>
+              <option value="packages">Página de Paquetes</option>
+              <option value="collection">Una colección</option>
+              <option value="category">Una categoría</option>
+              <option value="url">Enlace personalizado</option>
+            </select>
+          </label>
+          {selected.linkType === 'collection' && (
+            <label className="form-field">
+              Colección
+              <select
+                value={selected.collectionSlug ?? ''}
+                onChange={(e) => updateElement(selected.id, { collectionSlug: e.target.value || null })}
+              >
+                <option value="">Elige una colección…</option>
+                {collections.map((c) => (
+                  <option key={c.id} value={c.slug}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {selected.linkType === 'category' && (
+            <label className="form-field">
+              Categoría
+              <select
+                value={selected.categorySlug ?? ''}
+                onChange={(e) => updateElement(selected.id, { categorySlug: e.target.value || null })}
+              >
+                <option value="">Elige una categoría…</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.slug}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {selected.linkType === 'url' && (
+            <label className="form-field">
+              URL
+              <input
+                value={selected.url ?? ''}
+                onChange={(e) => updateElement(selected.id, { url: e.target.value })}
+                placeholder="https://…"
+              />
+            </label>
+          )}
+        </div>
+      )}
+      </div>
+
+      </BannerEditorSheet>
       )}
 
       <div ref={canvasAreaRef} className="banner-editor__canvas-area">
@@ -1696,7 +1999,7 @@ export default function BannerEditor({
               }}
             >
               {el.text || KIND_LABELS[el.kind]}
-              {el.id === selectedId && !editing && (
+              {el.id === selectedId && !editing && !el.locked && (
                 <span
                   className="banner-editor__resize-handle"
                   title="Arrastra para cambiar el ancho"
@@ -1709,116 +2012,78 @@ export default function BannerEditor({
         })}
         </div>
       </div>
+      {selected && floatingPos && (
+        <div className="banner-editor__floating-actions" style={floatingPos}>
+          <button
+            type="button"
+            title={selected.linked !== false ? 'Vinculado en los tres dispositivos — clic para editar cada uno por separado' : 'Desvinculado — clic para volver a usar la misma posición y tamaño en los tres'}
+            className={`icon-btn icon-btn--ghost ${selected.linked !== false ? 'banner-editor__toolbar-btn--active' : ''}`}
+            onClick={() => setLinked(selected.id, selected.linked === false)}
+          >
+            {selected.linked !== false ? <LinkIcon width={16} height={16} /> : <UnlinkIcon width={16} height={16} />}
+          </button>
+          <button type="button" title="Duplicar" className="icon-btn icon-btn--ghost" onClick={() => duplicateElement(selected.id)}>
+            <CopyIcon width={16} height={16} />
+          </button>
+          <button
+            type="button"
+            title={selected.locked ? 'Desbloquear' : 'Bloquear — evita arrastrarlo o redimensionarlo por accidente'}
+            className={`icon-btn icon-btn--ghost ${selected.locked ? 'banner-editor__toolbar-btn--active' : ''}`}
+            onClick={() => toggleLocked(selected.id)}
+          >
+            {selected.locked ? <UnlockIcon width={16} height={16} /> : <LockIcon width={16} height={16} />}
+          </button>
+          <button type="button" title="Eliminar" className="icon-btn icon-btn--ghost" onClick={() => removeElement(selected.id)}>
+            <TrashIcon width={16} height={16} />
+          </button>
+        </div>
+      )}
       </div>
 
-      <div className="banner-editor__toolbar banner-editor__toolbar--below">
-        <button type="button" className="btn btn--ghost btn--sm" onClick={addTextBox}>
-          + Agregar cuadro de texto
-        </button>
-        <button type="button" className="btn btn--ghost btn--sm" onClick={addButton}>
-          + Agregar botón
-        </button>
-        <ImageUploader variant="inline" label="+ Agregar imagen" onUploaded={addImage} />
-        <p className="page-block__hint">
-          Arrastra cualquier elemento para moverlo. Haz clic para editar su estilo, doble clic para editar el texto
-          directamente ahí. Usa "+ Agregar imagen" para hacer un collage de varias fotos, como un flyer.
-        </p>
-      </div>
+      {activeSheet === 'agregar' && (
+        <BannerEditorSheet title="Agregar" onClose={() => setActiveSheet(null)}>
+          <div className="banner-editor__toolbar banner-editor__toolbar--below">
+            <button type="button" className="btn btn--ghost btn--sm" onClick={addTextBox}>
+              + Agregar cuadro de texto
+            </button>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={addButton}>
+              + Agregar botón
+            </button>
+            <ImageUploader variant="inline" label="+ Agregar imagen" onUploaded={addImage} />
+            <p className="page-block__hint">
+              Arrastra cualquier elemento para moverlo. Haz clic para editar su estilo, doble clic para editar el
+              texto directamente ahí. Usa "+ Agregar imagen" para hacer un collage de varias fotos, como un flyer.
+            </p>
+          </div>
+        </BannerEditorSheet>
+      )}
 
-      {selected && selected.kind !== 'image' && (
-        <div className="banner-editor__text-row">
-          {selected.kind === 'plaque' ? (
-            <div className="form-grid">
-              <label className="form-field">
-                Línea del paquete
-                <input value={selected.text} onChange={(e) => updateElement(selected.id, { text: e.target.value })} placeholder="Paquete de 4 Playeras" />
-              </label>
-              <label className="form-field">
-                Precio
-                <input
-                  value={selected.priceText ?? ''}
-                  onChange={(e) => updateElement(selected.id, { priceText: e.target.value })}
-                  placeholder="$1,360"
-                />
-              </label>
-              <label className="form-field">
-                Leyenda (opcional)
-                <input
-                  value={selected.captionText ?? ''}
-                  onChange={(e) => updateElement(selected.id, { captionText: e.target.value })}
-                  placeholder="(Cada prenda a $340 c/u)"
-                />
-              </label>
-            </div>
-          ) : (
-          <label className="form-field">
-            Texto — {KIND_LABELS[selected.kind]}
-            <input value={selected.text} onChange={(e) => updateElement(selected.id, { text: e.target.value })} />
-          </label>
-          )}
-
-          {selected.kind === 'button' && (
-            <div className="form-grid">
-              <label className="form-field">
-                El botón lleva a
-                <select
-                  value={selected.linkType ?? 'catalog'}
-                  onChange={(e) => {
-                    const linkType = e.target.value as NonNullable<BannerElement['linkType']>
-                    updateElement(selected.id, { linkType, collectionSlug: null, categorySlug: null, url: null })
-                  }}
-                >
-                  <option value="catalog">Catálogo general</option>
-                  <option value="packages">Página de Paquetes</option>
-                  <option value="collection">Una colección</option>
-                  <option value="category">Una categoría</option>
-                  <option value="url">Enlace personalizado</option>
-                </select>
-              </label>
-              {selected.linkType === 'collection' && (
-                <label className="form-field">
-                  Colección
-                  <select
-                    value={selected.collectionSlug ?? ''}
-                    onChange={(e) => updateElement(selected.id, { collectionSlug: e.target.value || null })}
-                  >
-                    <option value="">Elige una colección…</option>
-                    {collections.map((c) => (
-                      <option key={c.id} value={c.slug}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {selected.linkType === 'category' && (
-                <label className="form-field">
-                  Categoría
-                  <select
-                    value={selected.categorySlug ?? ''}
-                    onChange={(e) => updateElement(selected.id, { categorySlug: e.target.value || null })}
-                  >
-                    <option value="">Elige una categoría…</option>
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.slug}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {selected.linkType === 'url' && (
-                <label className="form-field">
-                  URL
-                  <input
-                    value={selected.url ?? ''}
-                    onChange={(e) => updateElement(selected.id, { url: e.target.value })}
-                    placeholder="https://…"
-                  />
-                </label>
-              )}
-            </div>
-          )}
+      {activeSheet !== 'estilo' && (
+        <div className="banner-editor__tabbar">
+          <button
+            type="button"
+            className={`banner-editor__tabbar-btn ${activeSheet === 'plantillas' ? 'banner-editor__tabbar-btn--active' : ''}`}
+            onClick={() => setActiveSheet((prev) => (prev === 'plantillas' ? null : 'plantillas'))}
+          >
+            <GridIcon width={18} height={18} />
+            Plantillas
+          </button>
+          <button
+            type="button"
+            className={`banner-editor__tabbar-btn ${activeSheet === 'agregar' ? 'banner-editor__tabbar-btn--active' : ''}`}
+            onClick={() => setActiveSheet((prev) => (prev === 'agregar' ? null : 'agregar'))}
+          >
+            <PlusIcon width={18} height={18} />
+            Agregar
+          </button>
+          <button
+            type="button"
+            className={`banner-editor__tabbar-btn ${activeSheet === 'fondo' ? 'banner-editor__tabbar-btn--active' : ''}`}
+            onClick={() => setActiveSheet((prev) => (prev === 'fondo' ? null : 'fondo'))}
+          >
+            <ImageIcon width={18} height={18} />
+            Fondo
+          </button>
         </div>
       )}
     </div>
