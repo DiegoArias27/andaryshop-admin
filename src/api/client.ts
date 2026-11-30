@@ -337,6 +337,7 @@ export const api = {
     return request<CashCutsResponse>(`/cash-cuts${qs ? `?${qs}` : ''}`)
   },
   createCashCut: () => request<CashCut>('/cash-cuts', { method: 'POST' }),
+  deleteCashCut: (id: number) => request<void>(`/cash-cuts/${id}`, { method: 'DELETE' }),
   getCashCutSettings: () => request<CashCutSettings>('/cash-cuts/settings'),
   updateCashCutSettings: (data: CashCutSettingsUpdate) =>
     request<CashCutSettings>('/cash-cuts/settings', { method: 'PUT', body: JSON.stringify(data) }),

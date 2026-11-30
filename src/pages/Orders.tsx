@@ -1229,7 +1229,14 @@ export default function Orders() {
   const [quickRange, setQuickRange] = useState<QuickRange>(
     initialConfirmedFrom || initialConfirmedTo || initialFrom ? 'custom' : 'this_week'
   )
-  const [status, setStatus] = useState<OrderStatus | ''>((searchParams.get('status') as OrderStatus) || '')
+  // Arriving from a corte's own "Ver ventas" link defaults the status
+  // filter to Confirmada — a corte's own total only ever counts confirmed
+  // sales, so showing pendientes/canceladas mixed in here (even though the
+  // corte itself never counted them) read as "the corte added cancelled
+  // sales." An explicit ?status= still wins if one's ever present.
+  const [status, setStatus] = useState<OrderStatus | ''>(
+    (searchParams.get('status') as OrderStatus) || (cutStatus ? 'confirmed' : '')
+  )
   const [source, setSource] = useState<OrderSource | ''>((searchParams.get('source') as OrderSource) || '')
   const [data, setData] = useState<OrdersResponse | null>(null)
   // Loaded once here (not per OrderCard) — every card's edit view needs it

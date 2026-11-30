@@ -89,6 +89,24 @@ export default function CashCuts() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, [weekStart])
 
+  async function handleDeleteCut(id: number) {
+    const ok = await confirmDialog({
+      title: '¿Eliminar este corte?',
+      message:
+        'Solo puede eliminarse el corte más reciente — las ventas que incluía vuelven a contar como "sin cortar" hasta el próximo corte. No afecta las ventas en sí.',
+      confirmLabel: 'Eliminar',
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      await api.deleteCashCut(id)
+      toast('Corte eliminado con éxito')
+      load()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error al eliminar el corte', 'error')
+    }
+  }
+
   async function handleCreateCut() {
     const ok = await confirmDialog({
       title: 'Realizar corte de caja',
@@ -224,7 +242,7 @@ export default function CashCuts() {
       {data && data.cuts.length === 0 && <p className="state-msg">No hay cortes en esta semana.</p>}
 
       <div className="orders-list">
-        {data?.cuts.map((cut) => (
+        {data?.cuts.map((cut, index) => (
           <div key={cut.id} className="order-card cash-cut-card">
             <div className="order-card__header">
               <div>
@@ -269,6 +287,11 @@ export default function CashCuts() {
               >
                 Ver en Ventas
               </Link>
+              {isCurrentWeek && index === 0 && (
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => handleDeleteCut(cut.id)}>
+                  Eliminar
+                </button>
+              )}
             </div>
           </div>
         ))}
