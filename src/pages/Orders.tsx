@@ -70,9 +70,9 @@ const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 // Admin-tracked progress for a WhatsApp order — separate from
 // payment_method above, which only gets set once it's confirmed. Also the
 // pre-confirm packaging gate: "Confirmar venta" is disabled until this
-// reaches 'packaging' (see isPackaged below). Confirmar venta auto-advances
-// 'missing' to 'pending'; the other two are always set by hand, whenever
-// packaging/delivery actually happen.
+// reaches 'packaging' (see isPackaged below). Confirmar venta always lands
+// on 'delivered' (the sale is being handed over right now); 'missing' and
+// 'pending'/'packaging' are set by hand before that, as packaging progresses.
 const FULFILLMENT_STATUS_LABELS: Record<FulfillmentStatus, string> = {
   missing: 'Pago faltante',
   pending: 'Pedido pendiente',
@@ -1626,7 +1626,7 @@ export default function Orders() {
         </div>
       )}
 
-      {loading && <CardListSkeleton />}
+      {loading && !data && <CardListSkeleton />}
       {error && <p className="state-msg state-msg--error">{error}</p>}
       {data && visibleOrders.length === 0 && <p className="state-msg">No hay ventas en este rango.</p>}
 
