@@ -1372,9 +1372,6 @@ export default function Orders() {
 
       {!orderIdFilter && (
         <>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowSearch((v) => !v)}>
-            <SearchIcon width={14} height={14} /> {showSearch ? 'Ocultar búsqueda' : 'Buscar venta'}
-          </button>
           {showSearch && (
             <div className="orders-search-panel">
               <form onSubmit={handleOrderNumberSearch} className="orders-search-panel__row">
@@ -1385,6 +1382,7 @@ export default function Orders() {
                     placeholder="Ej. 128"
                     value={orderNumberQuery}
                     onChange={(e) => setOrderNumberQuery(e.target.value)}
+                    autoFocus
                   />
                 </label>
                 <button type="submit" className="btn btn--accent btn--sm">
@@ -1393,6 +1391,9 @@ export default function Orders() {
               </form>
             </div>
           )}
+          <button type="button" className="orders-search-fab" onClick={() => setShowSearch((v) => !v)}>
+            <SearchIcon width={16} height={16} /> {showSearch ? 'Cerrar' : 'Buscar venta'}
+          </button>
         </>
       )}
 

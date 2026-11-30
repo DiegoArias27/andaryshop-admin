@@ -4818,6 +4818,7 @@ img {
 
 .combo-parts__row select {
   flex: 1 1 180px;
+  min-width: 0;
   border: 1px solid var(--gray-200);
   border-radius: 8px;
   padding: 7px 10px;
@@ -4857,7 +4858,14 @@ img {
 
 .combo-tier__price {
   flex: 1 1 180px;
+  min-width: 0;
   margin: 0;
+}
+
+.combo-tier__price input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .combo-progress {
@@ -4894,6 +4902,7 @@ img {
 .specific-product-picker {
   position: relative;
   flex: 1 1 260px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -4907,6 +4916,7 @@ img {
 
 .specific-product-picker__mode-btn {
   flex: 1 1 140px;
+  min-width: 0;
   padding: 6px 10px;
   border: 1px solid var(--gray-200);
   border-radius: 8px;
@@ -5965,17 +5975,62 @@ img {
   margin-bottom: 16px;
 }
 
-.orders-search-panel {
+/* Floating, same treatment as .sales-stats__mobile-fab — not an inline
+   block in the page flow (that version overflowed narrow screens once the
+   label+input+button stopped having room to wrap). Positioned opposite
+   corner from that FAB (bottom-right vs. bottom-center) so both can be on
+   screen without overlapping. */
+.orders-search-fab {
   display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin: 10px 0 16px;
+  align-items: center;
+  gap: 8px;
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 40;
+  background: var(--black);
+  color: var(--white);
+  border: none;
+  border-radius: 999px;
+  padding: 13px 20px;
+  font-size: 16px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 10px 30px rgba(13, 13, 13, 0.3);
+}
+
+.orders-search-panel {
+  position: fixed;
+  right: 20px;
+  bottom: 76px;
+  z-index: 40;
+  max-width: calc(100vw - 40px);
+  background: var(--white);
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: 0 10px 30px rgba(13, 13, 13, 0.25);
+}
+
+/* Estadísticas' own FAB sits bottom-center at this width too (see
+   .sales-stats__mobile-fab) — stacked higher here instead of just further
+   right, since a centered ~170px button and a right-anchored one both
+   near 150-170px wide would otherwise overlap on a typical phone. */
+@media (max-width: 899px) {
+  .orders-search-fab {
+    bottom: 80px;
+  }
+
+  .orders-search-panel {
+    bottom: 136px;
+  }
 }
 
 .orders-search-panel__row {
   display: flex;
   align-items: flex-end;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .orders-search-panel__row label {
@@ -5992,6 +6047,7 @@ img {
   border-radius: 8px;
   padding: 10px 12px;
   font-size: 16px;
+  width: 140px;
 }
 
 .restock-history__search {

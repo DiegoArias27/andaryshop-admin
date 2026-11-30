@@ -106,11 +106,6 @@ function PartScopeToggle({ isSpecific, onChange }: { isSpecific: boolean; onChan
           Producto específico
         </button>
       </div>
-      {isSpecific && (
-        <p className="page-block__hint specific-product-picker__note">
-          El producto se agrega después, en "Gestionar productos".
-        </p>
-      )}
     </div>
   )
 }
@@ -146,10 +141,8 @@ function PartRow({
           </option>
         ))}
       </select>
-      {part.categoryId ? (
+      {part.categoryId && (
         <PartScopeToggle isSpecific={part.isSpecific} onChange={(isSpecific) => onUpdate({ isSpecific })} />
-      ) : (
-        <span className="page-block__hint">Elige una categoría primero</span>
       )}
       {showQty && (
         <input
@@ -505,10 +498,6 @@ function CollectionForm({
           onChange={(e) => setDraft((d) => ({ ...d, adminTag: e.target.value }))}
           placeholder="Ej. Verano 2026 — solo para diferenciar internamente"
         />
-        <span className="page-block__hint">
-          Solo para uso interno, no se muestra a los clientes. Úsala si necesitas repetir el mismo título en dos
-          colecciones distintas.
-        </span>
       </label>
       <label className="form-field">
         Descripción
@@ -526,12 +515,6 @@ function CollectionForm({
           placeholder='Ej. "Desde $500 MXN c/u" o "20 playeras a $2000 MXN"'
           disabled={draft.layoutElements.length > 0}
         />
-        {draft.layoutElements.length > 0 && (
-          <span className="page-block__hint">
-            Este banner ya tiene un diseño personalizado (más abajo) — edita el subtítulo ahí en vez de aquí; este
-            texto solo se usaría si quitas todos los elementos del editor.
-          </span>
-        )}
       </label>
 
       <label className="filter-check-pill">
@@ -562,10 +545,6 @@ function CollectionForm({
           </label>
         </div>
       )}
-      <p className="page-block__hint">
-        Sin fechas, en la tienda solo se muestra la etiqueta "Tiempo limitado". Con fecha "Hasta", además aparece un
-        temporizador en vivo cuando falten 3 días o menos.
-      </p>
 
       <label className="form-field">
         Tipo de colección
@@ -599,12 +578,6 @@ function CollectionForm({
           />
           <span>Mostrar botón "Añadir todo al carrito"</span>
         </label>
-      )}
-      {draft.pricingMode === 'none' && draft.allowAddAllToCart && (
-        <p className="page-block__hint">
-          Agrega un producto de cada artículo de la colección con un clic. Úsalo en paquetes curados (ej. "Outfit de
-          verano"), no en vitrinas generales.
-        </p>
       )}
 
       {draft.pricingMode === 'unit' && (
@@ -658,11 +631,6 @@ function CollectionForm({
           </label>
         </div>
       )}
-      {draft.pricingMode === 'bundle' && draft.parts.length > 0 && (
-        <p className="page-block__hint">
-          El precio total se define por cada categoría agregada abajo, no aquí.
-        </p>
-      )}
 
       {draft.pricingMode === 'wholesale' && (
         <div className="form-field">
@@ -692,22 +660,11 @@ function CollectionForm({
                 : 'Cualquier producto de la tienda (todas las categorías)'}
             </span>
           </label>
-          <p className="page-block__hint">
-            {draft.wholesaleAnyProduct
-              ? 'Cuentan todos los productos del alcance elegido, sin agregarlos a mano.'
-              : 'Solo cuentan los que agregues en "Gestionar productos".'}{' '}
-            Precio según los rangos de Mayoreo de esa categoría.
-          </p>
         </div>
       )}
 
       {draft.pricingMode === 'combo' && (
         <div className="combo-parts">
-          <p className="page-block__hint">
-            Una o más variantes, cada una con su propio precio y categorías. Con dos o más, el cliente elige primero
-            entre tarjetas (ej. "2 Playeras + 2 Gorras — $1380"). "Es regalo" marca las piezas gratis de esa variante.
-          </p>
-
           {draft.comboTiers.map((tier, tierIndex) => (
             <div key={tier.key} className="combo-tier">
               <div className="combo-tier__header">
@@ -754,10 +711,6 @@ function CollectionForm({
 
       {draft.pricingMode === 'bundle' && (
         <div className="combo-parts">
-          <p className="page-block__hint">
-            Opcional: categorías con su propia cantidad/precio para armar rangos (ej. "Gorras — 2 por $800"). Sin
-            ninguna fila, se usa el precio fijo de arriba. "Es regalo" marca esa pieza como gratis dentro de la cantidad.
-          </p>
 
           {draft.parts.map((part) => (
             <PartRow
@@ -779,10 +732,6 @@ function CollectionForm({
 
       {draft.pricingMode === 'unit' && (
         <div className="combo-parts">
-          <p className="page-block__hint">
-            Opcional: limita qué categorías o productos cuentan (la cantidad ya se definió arriba). Sin ninguna fila,
-            cualquier producto agregado cuenta normalmente. "Es regalo" marca esa pieza como gratis.
-          </p>
 
           {draft.parts.map((part) => (
             <PartRow
@@ -1354,7 +1303,6 @@ function AssignedProducts({
           </div>
         </div>
       )}
-      <p className="page-block__hint">Arrastra para cambiar el orden en el catálogo.</p>
 
       {error && <p className="form-error">{error}</p>}
 
@@ -1604,11 +1552,6 @@ export default function Collections() {
 
       {!loading && !showCreateForm && (
         <>
-          <p className="page-block__hint">
-            El orden y qué colecciones aparecen en Inicio o Paquetes se decide en Banners → "Orden de Inicio"/"Orden
-            de Paquetes", no aquí.
-          </p>
-
           <div className="collections-list">
           {collections.map((c) => {
             const expanded = expandedId === c.id
@@ -1658,17 +1601,19 @@ export default function Collections() {
                   >
                     Editar
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--sm"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setExpandedId(expanded ? null : c.id)
-                      setEditingId(null)
-                    }}
-                  >
-                    {expanded ? 'Cerrar' : 'Gestionar productos'}
-                  </button>
+                  {!needsNoCuration(c) && (
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--sm"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setExpandedId(expanded ? null : c.id)
+                        setEditingId(null)
+                      }}
+                    >
+                      {expanded ? 'Cerrar' : 'Gestionar productos'}
+                    </button>
+                  )}
                   <button type="button" className="btn btn--ghost btn--sm" onClick={() => handleDelete(c.id, c.name)}>
                     Eliminar
                   </button>
@@ -1708,13 +1653,8 @@ export default function Collections() {
                       wholesaleCategoryName={categories.find((cat) => cat.id === c.wholesale_category_id)?.name}
                       onFilterCategory={(categoryId) => setPickerCategoryFilter({ collectionId: c.id, categoryId })}
                     />
-                    {needsNoCuration(c) ? (
-                      <p className="page-block__hint">
-                        No hay nada que agregar a mano — se incluyen automáticamente según lo configurado arriba.
-                      </p>
-                    ) : (
+                    {!needsNoCuration(c) && (
                       <>
-                        <p className="page-block__hint">Arrastra para cambiar el orden en el catálogo.</p>
                         <AssignedProducts
                           key={c.products.map((p) => p.id).join(',')}
                           collection={c}
