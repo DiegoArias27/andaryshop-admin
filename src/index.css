@@ -4462,6 +4462,12 @@ img {
    plain clipping viewport — canvas-wrap positions itself inside it (see its
    own style, set inline) and panOffset moves it around via transform, so
    nothing here depends on the browser's own scroll/overflow machinery. */
+/* This is the fixed "window" — it never moves or resizes while panning,
+   only canvas-wrap (the content, below) does, inside it. It owns the
+   rounded-corner frame look for that reason: canvas-wrap used to have its
+   own border-radius, which — since canvas-wrap is the thing sliding around
+   under a pan — looked like the whole rounded box itself was what slid,
+   instead of a fixed window onto a bigger, panned picture. */
 .banner-editor__canvas-area {
   position: relative; /* anchors canvas-wrap, .banner-editor__floating-actions, etc. to this box */
   flex: 1;
@@ -4469,11 +4475,11 @@ img {
   width: 100%;
   min-width: 0;
   overflow: hidden;
+  border-radius: 12px;
 }
 
 .banner-editor__canvas-wrap {
   overflow: hidden;
-  border-radius: 12px;
   max-width: 100%;
 }
 
