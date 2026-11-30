@@ -303,6 +303,9 @@ export const api = {
        * link and orders.controller.js's listOrders. */
       confirmedFrom?: string
       confirmedTo?: string
+      /** Jumping here for one specific sale (from Devoluciones, etc.) —
+       * takes over from every other filter above entirely. */
+      orderId?: number
     } = {}
   ) => {
     const query = new URLSearchParams()
@@ -312,6 +315,7 @@ export const api = {
     if (params.source) query.set('source', params.source)
     if (params.confirmedFrom) query.set('confirmedFrom', params.confirmedFrom)
     if (params.confirmedTo) query.set('confirmedTo', params.confirmedTo)
+    if (params.orderId) query.set('orderId', String(params.orderId))
     const qs = query.toString()
     return request<OrdersResponse>(`/orders${qs ? `?${qs}` : ''}`)
   },

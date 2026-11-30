@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { ReturnRecord } from '../api/types'
 import { formatPrice } from '../utils/currency'
@@ -59,7 +59,9 @@ function ReturnCard({ r, onToggleSettled }: { r: ReturnRecord; onToggleSettled: 
           <span className={`order-status ${r.type === 'exchange' ? 'order-status--inquiry' : 'order-status--returned'}`}>
             {r.type === 'exchange' ? 'Cambio' : 'Devolución'}
           </span>
-          <strong className="order-card__id">Venta #{r.order_id}</strong>
+          <Link to={`/pedidos?orderId=${r.order_id}`} className="order-card__id order-card__id--link">
+            Venta #{r.order_id}
+          </Link>
           <span className="order-card__date">{new Date(r.created_at).toLocaleString('es-MX')}</span>
         </div>
       </div>

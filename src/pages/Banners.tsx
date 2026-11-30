@@ -884,6 +884,7 @@ export default function Banners() {
             onRemove={(entry) => handleRemoveFromPage('home', entry)}
             available={availableToAdd('home')}
             onAdd={(entry) => handleAddToPage('home', entry)}
+            defaultOpen={false}
           />
 
           <PageOrderSection

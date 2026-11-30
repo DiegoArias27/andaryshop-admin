@@ -1120,7 +1120,11 @@ function OrderCard({
 const DEFAULT_WEEK = computeQuickRange('this_week')!
 
 export default function Orders() {
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
+  // Arriving from a specific sale elsewhere (Devoluciones' "Venta #X" —
+  // see Returns.tsx) — takes over from every other filter below entirely,
+  // same treatment as confirmedFrom/confirmedTo.
+  const orderIdFilter = searchParams.get('orderId')
   // Arriving from Cortes' "Ver ventas de este corte/periodo" link — takes
   // over the default range once, on first render, and shows a banner
   // confirming whether this exact period was already cut or not.
@@ -1202,6 +1206,7 @@ export default function Orders() {
         source: source || undefined,
         confirmedFrom: confirmedFrom ?? undefined,
         confirmedTo: confirmedTo ?? undefined,
+        orderId: orderIdFilter ? Number(orderIdFilter) : undefined,
       })
       .then((d) => {
         setData(d)
@@ -1233,7 +1238,7 @@ export default function Orders() {
   }
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(load, [from, to, status, source, confirmedFrom, confirmedTo])
+  useEffect(load, [from, to, status, source, confirmedFrom, confirmedTo, orderIdFilter])
 
   useEffect(() => {
     api.getProducts().then(setProducts).catch(() => setProducts([]))
@@ -1362,6 +1367,14 @@ export default function Orders() {
         </div>
       )}
 
+      {orderIdFilter ? (
+        <div className="orders-filters">
+          <span className="chip-filter chip-filter--active">Venta #{orderIdFilter}</span>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setSearchParams({})}>
+            Ver todas las ventas
+          </button>
+        </div>
+      ) : (
       <div className="orders-filters">
         <label className="form-field">
           Periodo
@@ -1408,6 +1421,7 @@ export default function Orders() {
           </div>
         </div>
       </div>
+      )}
 
       {data && (
         <div ref={statsRef} className={`sales-stats ${showStatsMobile ? 'sales-stats--mobile-visible' : ''}`}>

@@ -6652,6 +6652,11 @@ img {
 
 .order-card__id {
   font-size: 16px;
+  font-weight: 700;
+}
+
+.order-card__id--link:hover {
+  text-decoration: underline;
 }
 
 /* A confirmed sale that has a return/exchange on record — jumps straight
