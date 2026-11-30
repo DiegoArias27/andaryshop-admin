@@ -873,20 +873,26 @@ export default function BannerEditor({
   // The single source of truth for "how far can pan go" on each axis —
   // re-checks against the ACTUAL rendered sizes (not an estimate) after
   // every zoom change AND every pan update. The banner starts centered
-  // (pan = {0,0}, see canvas-wrap's own left/top: 50% anchor) with its
-  // overflow split evenly on both sides of the frame on each axis, so
-  // dragging it by half that axis's overflow reveals the rest of the
-  // far edge in that direction — past that point there's nothing left to
-  // reveal, so that's the clamp. Zooming back out shrinks both axes'
-  // half-overflow progressively, pulling pan back toward {0,0} on its own,
-  // landing exactly centered again once back at 1x.
+  // (pan = {0,0}, see canvas-wrap's own left/top: 50% anchor), clamped to
+  // half of how much BIGGER than its own normal (zoom === 1) size it's
+  // currently rendered at — not to how much it overflows the frame. The
+  // frame (canvas-area) deliberately fills the whole screen's worth of
+  // vertical space (so an unzoomed, short/wide banner still shows nice and
+  // big — see canvas-area's own flex: 1), which is usually much taller
+  // than even a noticeably zoomed-in banner, so clamping against the frame
+  // left close to no room to pan vertically until zoomed in a lot — this
+  // way any zoom at all immediately unlocks a proportional amount of pan
+  // on BOTH axes, which is what panning while zoomed should feel like.
+  // wrapRect's CURRENT size already reflects canvasZoom, so dividing it out
+  // gives that same box's size back at 1x, with no separate measurement
+  // needed.
   useLayoutEffect(() => {
     const wrap = canvasWrapRef.current
-    const area = canvasAreaRef.current
-    if (!wrap || !area) return
+    if (!wrap) return
     const wrapRect = wrap.getBoundingClientRect()
-    const maxPanX = Math.max(0, (wrapRect.width - area.clientWidth) / 2)
-    const maxPanY = Math.max(0, (wrapRect.height - area.clientHeight) / 2)
+    const grown = Math.max(0, 1 - 1 / canvasZoom)
+    const maxPanX = (wrapRect.width * grown) / 2
+    const maxPanY = (wrapRect.height * grown) / 2
     setPan((p) => {
       const x = Math.min(maxPanX, Math.max(-maxPanX, p.x))
       const y = Math.min(maxPanY, Math.max(-maxPanY, p.y))
