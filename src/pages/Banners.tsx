@@ -812,28 +812,6 @@ export default function Banners() {
             onSave={handleSaveBannerEditor}
             saving={savingBanner}
           >
-            <div className="form-grid" style={{ marginBottom: 12 }}>
-              <label className="form-field">
-                Título
-                <input
-                  value={bannerEditorTitle}
-                  onChange={(e) => setBannerEditorTitle(e.target.value)}
-                  placeholder="Ej. Urban Elegance"
-                />
-              </label>
-              <label className="form-field">
-                Subtítulo
-                <input
-                  value={bannerEditorSubtitle}
-                  onChange={(e) => setBannerEditorSubtitle(e.target.value)}
-                  placeholder="Descripción breve"
-                />
-              </label>
-            </div>
-            <p className="page-block__hint" style={{ marginTop: -6 }}>
-              Esto es lo que identifica al banner aquí en la lista — si el banner tiene un diseño personalizado abajo,
-              edita el texto que se ve en la foto haciendo doble clic sobre él directamente.
-            </p>
             <BannerEditor
               imageUrl={bannerEditorImageUrl}
               elements={bannerEditorElements}
@@ -850,6 +828,10 @@ export default function Banners() {
               imageUrlMobile={bannerEditorImageUrlMobile}
               onImageUrlMobileChange={setBannerEditorImageUrlMobile}
               deviceRatios={options?.deviceRatios}
+              title={bannerEditorTitle}
+              onTitleChange={setBannerEditorTitle}
+              subtitle={bannerEditorSubtitle}
+              onSubtitleChange={setBannerEditorSubtitle}
             />
             {bannerError && <p className="form-error">{bannerError}</p>}
           </BannerEditorFullscreen>

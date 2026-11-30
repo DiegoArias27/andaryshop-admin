@@ -4357,6 +4357,30 @@ img {
   background: var(--red);
 }
 
+/* Shown only while pinch-zoomed in (canvasZoom > 1) — stays put as the
+   canvas area scrolls under it (see its sticky position) so there's always
+   an easy way back to the normal fit-to-width size without having to
+   reverse-pinch precisely. */
+.banner-editor__zoom-reset {
+  position: sticky;
+  top: 8px;
+  left: 8px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--black);
+  color: var(--white);
+  border: none;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(13, 13, 13, 0.3);
+}
+
 /* One-tap row of the shop's own established brand colors, shown next to a
    raw color picker (Canva's "Kit de Marca") so picking the shop's actual
    red/black doesn't mean eyeballing it in the system color dialog. */

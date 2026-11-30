@@ -21,8 +21,10 @@ import {
   LayersIcon,
   LinkIcon,
   LockIcon,
+  MoreIcon,
   MoveIcon,
   PlusIcon,
+  SettingsIcon,
   TextSizeIcon,
   TrashIcon,
   UnlinkIcon,
@@ -666,6 +668,10 @@ export default function BannerEditor({
   imageUrlMobile,
   onImageUrlMobileChange,
   deviceRatios,
+  title,
+  onTitleChange,
+  subtitle,
+  onSubtitleChange,
 }: {
   imageUrl: string
   elements: BannerElement[]
@@ -715,6 +721,17 @@ export default function BannerEditor({
    * the hero's own shape. Pass COLLECTION_DEVICE_RATIOS for a collection's
    * banner, which is shaped differently on the storefront. */
   deviceRatios?: Record<BannerDevice, { label: string; ratio: string }>
+  /** Only passed when this banner has its own title/subtitle to manage
+   * (editing an existing banner row) — the hero/promo/collection "draft"
+   * callers manage those fields themselves outside this component, so they
+   * simply don't pass these and the fields don't render in the Ajustes
+   * sheet. Lives here (not where the fields used to sit, above the editor)
+   * so it moves along with the rest of the editor's now-collapsed-by-default
+   * chrome into the bottom sheet system instead of always taking up space. */
+  title?: string
+  onTitleChange?: (title: string) => void
+  subtitle?: string
+  onSubtitleChange?: (subtitle: string) => void
 }) {
   const resolvedDeviceRatios = deviceRatios ?? DEFAULT_DEVICE_RATIOS
   const [savedTemplates, setSavedTemplates] = useState<BannerTemplateRecord[]>([])
@@ -763,7 +780,7 @@ export default function BannerEditor({
   // canvas at once. 'estilo' is driven by selection (see the effect below),
   // not by tapping a tab bar button — selecting an element opens it, and
   // its own close button deselects instead of just closing the sheet.
-  const [activeSheet, setActiveSheet] = useState<'plantillas' | 'agregar' | 'fondo' | 'estilo' | null>(null)
+  const [activeSheet, setActiveSheet] = useState<'plantillas' | 'agregar' | 'fondo' | 'ajustes' | 'estilo' | null>(null)
   const [cropping, setCropping] = useState(false)
   // Double-click puts one element's text directly into edit mode — see the
   // contentEditable div below. Committed on blur (not on every keystroke),
@@ -810,9 +827,14 @@ export default function BannerEditor({
   }
 
   const selected = elements.find((el) => el.id === selectedId) ?? null
+  // Selecting an element only shows the floating mini-toolbar (Duplicar/
+  // Eliminar/"más opciones") — it does NOT auto-open the (taller) Estilo
+  // sheet anymore, so a quick tap to pick an element doesn't immediately
+  // cover most of the screen. The sheet only opens when actually asked for,
+  // via the floating toolbar's "⋯" button.
   useEffect(() => {
     setStyleTab('texto')
-    setActiveSheet((prev) => (selectedId ? 'estilo' : prev === 'estilo' ? null : prev))
+    if (!selectedId) setActiveSheet((prev) => (prev === 'estilo' ? null : prev))
   }, [selectedId])
 
   /** Where the floating mini-toolbar (link/duplicate/lock/delete) sits on
@@ -822,23 +844,89 @@ export default function BannerEditor({
    * device-tab switches without a separate layout system. */
   const [floatingPos, setFloatingPos] = useState<{ top: number; left: number } | null>(null)
   useLayoutEffect(() => {
-    if (!selectedId) {
-      setFloatingPos(null)
-      return
+    function update() {
+      if (!selectedId) {
+        setFloatingPos(null)
+        return
+      }
+      const node = elNodesRef.current.get(selectedId)
+      const area = canvasAreaRef.current
+      if (!node || !area) {
+        setFloatingPos(null)
+        return
+      }
+      const nodeRect = node.getBoundingClientRect()
+      const areaRect = area.getBoundingClientRect()
+      setFloatingPos({
+        top: Math.max(0, nodeRect.top - areaRect.top - 40),
+        left: Math.max(0, nodeRect.left - areaRect.left),
+      })
     }
-    const node = elNodesRef.current.get(selectedId)
+    update()
+    // Re-measure on scroll too — once zoomed in (see canvasZoom below) the
+    // canvas area itself scrolls to pan around, which this toolbar needs to
+    // follow or it visibly drifts away from its element.
     const area = canvasAreaRef.current
-    if (!node || !area) {
-      setFloatingPos(null)
-      return
-    }
-    const nodeRect = node.getBoundingClientRect()
-    const areaRect = area.getBoundingClientRect()
-    setFloatingPos({
-      top: Math.max(0, nodeRect.top - areaRect.top - 40),
-      left: Math.max(0, nodeRect.left - areaRect.left),
-    })
+    area?.addEventListener('scroll', update)
+    return () => area?.removeEventListener('scroll', update)
   }, [selectedId, device, elements])
+
+  /** Pinch-to-zoom on the canvas — 1 = fit-to-width (the normal, unzoomed
+   * size), up to 3 = zoomed all the way in. Purely a magnifier: it grows the
+   * canvas's own real on-screen width (not just a cosmetic CSS transform),
+   * so .banner-editor__canvas-area's native scroll can pan around it once
+   * it's bigger than the visible box — see effectivePreviewWidth below. */
+  const [canvasZoom, setCanvasZoom] = useState(1)
+  const canvasZoomRef = useRef(1)
+  useEffect(() => {
+    canvasZoomRef.current = canvasZoom
+  }, [canvasZoom])
+  // Switching device while zoomed in would otherwise keep the same zoom/pan
+  // position on a canvas that just changed shape — disorienting, so it
+  // resets back to fit-to-width instead.
+  useEffect(() => {
+    setCanvasZoom(1)
+  }, [device])
+  useEffect(() => {
+    const el = canvasAreaRef.current
+    if (!el) return
+    let pinchStartDist: number | null = null
+    let pinchStartZoom = 1
+    function dist(touches: TouchList) {
+      const dx = touches[0].clientX - touches[1].clientX
+      const dy = touches[0].clientY - touches[1].clientY
+      return Math.hypot(dx, dy)
+    }
+    function onTouchStart(e: TouchEvent) {
+      if (e.touches.length === 2) {
+        pinchStartDist = dist(e.touches)
+        pinchStartZoom = canvasZoomRef.current
+      }
+    }
+    function onTouchMove(e: TouchEvent) {
+      if (e.touches.length === 2 && pinchStartDist != null) {
+        // Only two-finger moves are hijacked — a single finger still goes
+        // through untouched to the existing pointer-based drag/resize
+        // handlers below, so this can't fight dragging an element.
+        e.preventDefault()
+        const scale = dist(e.touches) / pinchStartDist
+        setCanvasZoom(Math.min(3, Math.max(1, pinchStartZoom * scale)))
+      }
+    }
+    function onTouchEnd(e: TouchEvent) {
+      if (e.touches.length < 2) pinchStartDist = null
+    }
+    el.addEventListener('touchstart', onTouchStart, { passive: true })
+    el.addEventListener('touchmove', onTouchMove, { passive: false })
+    el.addEventListener('touchend', onTouchEnd, { passive: true })
+    el.addEventListener('touchcancel', onTouchEnd, { passive: true })
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart)
+      el.removeEventListener('touchmove', onTouchMove)
+      el.removeEventListener('touchend', onTouchEnd)
+      el.removeEventListener('touchcancel', onTouchEnd)
+    }
+  }, [])
   // Drives the "Desvincular"/"Vincular todos" buttons' own active state and
   // the persistent status line below them — otherwise the only feedback
   // that unlinking actually did something was the per-element toggle icon,
@@ -1179,10 +1267,14 @@ export default function BannerEditor({
   // Subtracts a hair so the box never touches its container's edge. null
   // (not measured yet, e.g. the very first paint) falls back to the full
   // reference size.
-  const effectivePreviewWidth =
+  const fitPreviewWidth =
     canvasAreaWidth != null
       ? Math.min(BANNER_REFERENCE_WIDTHS[device], Math.max(1, canvasAreaWidth - 2))
       : BANNER_REFERENCE_WIDTHS[device]
+  // Pinching zooms past the fit-to-width size (not capped at
+  // BANNER_REFERENCE_WIDTHS like fitPreviewWidth is) — canvasZoom === 1 keeps
+  // today's exact behavior.
+  const effectivePreviewWidth = fitPreviewWidth * canvasZoom
 
   return (
     <div className="banner-editor">
@@ -1258,44 +1350,70 @@ export default function BannerEditor({
         </BannerEditorSheet>
       )}
 
-      <div className="banner-editor__device-tabs">
-        {DEVICE_ORDER.map((d) => (
-          <button
-            key={d}
-            type="button"
-            className={`banner-editor__device-tab ${device === d ? 'banner-editor__device-tab--active' : ''}`}
-            onClick={() => setDevice(d)}
-          >
-            {resolvedDeviceRatios[d].label}
-          </button>
-        ))}
-        <span className="banner-editor__device-tabs-sep" />
-        <button
-          type="button"
-          className={`btn btn--ghost btn--sm ${unlinkedCount > 0 ? 'banner-editor__toolbar-btn--active' : ''}`}
-          onClick={unlinkAll}
-          title="Desvincula todos los elementos de una vez, para mover/redimensionar cada dispositivo por separado"
-        >
-          <UnlinkIcon width={14} height={14} /> Desvincular {resolvedDeviceRatios[device].label} de todos
-        </button>
-        <button
-          type="button"
-          className="btn btn--ghost btn--sm"
-          onClick={linkAll}
-          title={`Vuelve a usar la misma posición y tamaño de ${resolvedDeviceRatios[device].label} en los tres dispositivos, para todos los elementos`}
-        >
-          <LinkIcon width={14} height={14} /> Vincular todos
-        </button>
-        {unlinkedCount > 0 && (
-          <span className="banner-editor__unlink-status">
-            <UnlinkIcon width={13} height={13} />
-            {unlinkedCount === elements.length
-              ? 'Todo desvinculado'
-              : `${unlinkedCount} de ${elements.length} desvinculados`}{' '}
-            — cada dispositivo se edita por separado
-          </span>
-        )}
-      </div>
+      {activeSheet === 'ajustes' && (
+        <BannerEditorSheet title="Ajustes" onClose={() => setActiveSheet(null)}>
+          {onTitleChange && (
+            <>
+              <div className="form-grid" style={{ marginBottom: 12 }}>
+                <label className="form-field">
+                  Título
+                  <input value={title ?? ''} onChange={(e) => onTitleChange(e.target.value)} placeholder="Ej. Urban Elegance" />
+                </label>
+                <label className="form-field">
+                  Subtítulo
+                  <input
+                    value={subtitle ?? ''}
+                    onChange={(e) => onSubtitleChange?.(e.target.value)}
+                    placeholder="Descripción breve"
+                  />
+                </label>
+              </div>
+              <p className="page-block__hint" style={{ marginTop: -6 }}>
+                Esto es lo que identifica al banner aquí en la lista — si el banner tiene un diseño personalizado,
+                edita el texto que se ve en la foto haciendo doble clic sobre él directamente en el lienzo.
+              </p>
+            </>
+          )}
+          <div className="banner-editor__device-tabs">
+            {DEVICE_ORDER.map((d) => (
+              <button
+                key={d}
+                type="button"
+                className={`banner-editor__device-tab ${device === d ? 'banner-editor__device-tab--active' : ''}`}
+                onClick={() => setDevice(d)}
+              >
+                {resolvedDeviceRatios[d].label}
+              </button>
+            ))}
+            <span className="banner-editor__device-tabs-sep" />
+            <button
+              type="button"
+              className={`btn btn--ghost btn--sm ${unlinkedCount > 0 ? 'banner-editor__toolbar-btn--active' : ''}`}
+              onClick={unlinkAll}
+              title="Desvincula todos los elementos de una vez, para mover/redimensionar cada dispositivo por separado"
+            >
+              <UnlinkIcon width={14} height={14} /> Desvincular {resolvedDeviceRatios[device].label} de todos
+            </button>
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={linkAll}
+              title={`Vuelve a usar la misma posición y tamaño de ${resolvedDeviceRatios[device].label} en los tres dispositivos, para todos los elementos`}
+            >
+              <LinkIcon width={14} height={14} /> Vincular todos
+            </button>
+            {unlinkedCount > 0 && (
+              <span className="banner-editor__unlink-status">
+                <UnlinkIcon width={13} height={13} />
+                {unlinkedCount === elements.length
+                  ? 'Todo desvinculado'
+                  : `${unlinkedCount} de ${elements.length} desvinculados`}{' '}
+                — cada dispositivo se edita por separado
+              </span>
+            )}
+          </div>
+        </BannerEditorSheet>
+      )}
 
       {activeSheet === 'fondo' && (
         <BannerEditorSheet title="Fondo" onClose={() => setActiveSheet(null)}>
@@ -1430,9 +1548,10 @@ export default function BannerEditor({
       )}
 
       {activeSheet === 'estilo' && selected && selectedLayout && (
-      <BannerEditorSheet title={KIND_LABELS[selected.kind]} onClose={() => setSelectedId(null)}>
+      <BannerEditorSheet title={KIND_LABELS[selected.kind]} onClose={() => setActiveSheet(null)}>
       <div role="toolbar" aria-label="Estilo del elemento">
           {selected.kind === 'plaque' ? (
+            <>
             <div className="banner-editor__toolbar-group">
               <label className="banner-editor__toolbar-num" title="Tamaño de la tarjeta">
                 <TextSizeIcon width={16} height={16} />
@@ -1445,6 +1564,27 @@ export default function BannerEditor({
                 />
               </label>
             </div>
+            <div className="banner-editor__toolbar-group">
+              <button
+                type="button"
+                title={selected.linked !== false ? 'Vinculado en los tres dispositivos — clic para editar cada uno por separado' : 'Desvinculado — clic para volver a usar la misma posición y tamaño en los tres'}
+                className={`banner-editor__toolbar-btn banner-editor__toolbar-btn--labeled ${selected.linked !== false ? 'banner-editor__toolbar-btn--active' : ''}`}
+                onClick={() => setLinked(selected.id, selected.linked === false)}
+              >
+                {selected.linked !== false ? <LinkIcon width={16} height={16} /> : <UnlinkIcon width={16} height={16} />}
+                {selected.linked !== false ? 'Vinculado' : 'Desvinculado'}
+              </button>
+              <button
+                type="button"
+                title={selected.locked ? 'Desbloquear' : 'Bloquear — evita arrastrarlo o redimensionarlo por accidente'}
+                className={`banner-editor__toolbar-btn banner-editor__toolbar-btn--labeled ${selected.locked ? 'banner-editor__toolbar-btn--active' : ''}`}
+                onClick={() => toggleLocked(selected.id)}
+              >
+                {selected.locked ? <UnlockIcon width={16} height={16} /> : <LockIcon width={16} height={16} />}
+                {selected.locked ? 'Desbloquear' : 'Bloquear'}
+              </button>
+            </div>
+            </>
           ) : selected.kind === 'image' ? (
             <>
               <div className="banner-editor__toolbar-group">
@@ -1541,6 +1681,26 @@ export default function BannerEditor({
                     onValueChange={(n) => updateElement(selected.id, { opacity: n })}
                   />
                 </label>
+              </div>
+              <div className="banner-editor__toolbar-group">
+                <button
+                  type="button"
+                  title={selected.linked !== false ? 'Vinculado en los tres dispositivos — clic para editar cada uno por separado' : 'Desvinculado — clic para volver a usar la misma posición y tamaño en los tres'}
+                  className={`banner-editor__toolbar-btn banner-editor__toolbar-btn--labeled ${selected.linked !== false ? 'banner-editor__toolbar-btn--active' : ''}`}
+                  onClick={() => setLinked(selected.id, selected.linked === false)}
+                >
+                  {selected.linked !== false ? <LinkIcon width={16} height={16} /> : <UnlinkIcon width={16} height={16} />}
+                  {selected.linked !== false ? 'Vinculado' : 'Desvinculado'}
+                </button>
+                <button
+                  type="button"
+                  title={selected.locked ? 'Desbloquear' : 'Bloquear — evita arrastrarlo o redimensionarlo por accidente'}
+                  className={`banner-editor__toolbar-btn banner-editor__toolbar-btn--labeled ${selected.locked ? 'banner-editor__toolbar-btn--active' : ''}`}
+                  onClick={() => toggleLocked(selected.id)}
+                >
+                  {selected.locked ? <UnlockIcon width={16} height={16} /> : <LockIcon width={16} height={16} />}
+                  {selected.locked ? 'Desbloquear' : 'Bloquear'}
+                </button>
               </div>
             </>
           ) : (
@@ -1769,6 +1929,28 @@ export default function BannerEditor({
               </label>
             </div>
           )}
+          {styleTab === 'posicion' && (
+            <div className="banner-editor__toolbar-group">
+              <button
+                type="button"
+                title={selected.linked !== false ? 'Vinculado en los tres dispositivos — clic para editar cada uno por separado' : 'Desvinculado — clic para volver a usar la misma posición y tamaño en los tres'}
+                className={`banner-editor__toolbar-btn banner-editor__toolbar-btn--labeled ${selected.linked !== false ? 'banner-editor__toolbar-btn--active' : ''}`}
+                onClick={() => setLinked(selected.id, selected.linked === false)}
+              >
+                {selected.linked !== false ? <LinkIcon width={16} height={16} /> : <UnlinkIcon width={16} height={16} />}
+                {selected.linked !== false ? 'Vinculado' : 'Desvinculado'}
+              </button>
+              <button
+                type="button"
+                title={selected.locked ? 'Desbloquear' : 'Bloquear — evita arrastrarlo o redimensionarlo por accidente'}
+                className={`banner-editor__toolbar-btn banner-editor__toolbar-btn--labeled ${selected.locked ? 'banner-editor__toolbar-btn--active' : ''}`}
+                onClick={() => toggleLocked(selected.id)}
+              >
+                {selected.locked ? <UnlockIcon width={16} height={16} /> : <LockIcon width={16} height={16} />}
+                {selected.locked ? 'Desbloquear' : 'Bloquear'}
+              </button>
+            </div>
+          )}
           </>
           )}
       </div>
@@ -1878,7 +2060,16 @@ export default function BannerEditor({
       </BannerEditorSheet>
       )}
 
-      <div ref={canvasAreaRef} className="banner-editor__canvas-area">
+      <div
+        ref={canvasAreaRef}
+        className="banner-editor__canvas-area"
+        style={canvasZoom > 1 ? { overflow: 'auto', maxHeight: '65vh' } : undefined}
+      >
+      {canvasZoom > 1 && (
+        <button type="button" className="banner-editor__zoom-reset" onClick={() => setCanvasZoom(1)}>
+          {Math.round(canvasZoom * 100)}% ✕
+        </button>
+      )}
       <div
         className="banner-editor__canvas-wrap"
         style={{
@@ -2014,27 +2205,19 @@ export default function BannerEditor({
       </div>
       {selected && floatingPos && (
         <div className="banner-editor__floating-actions" style={floatingPos}>
-          <button
-            type="button"
-            title={selected.linked !== false ? 'Vinculado en los tres dispositivos — clic para editar cada uno por separado' : 'Desvinculado — clic para volver a usar la misma posición y tamaño en los tres'}
-            className={`icon-btn icon-btn--ghost ${selected.linked !== false ? 'banner-editor__toolbar-btn--active' : ''}`}
-            onClick={() => setLinked(selected.id, selected.linked === false)}
-          >
-            {selected.linked !== false ? <LinkIcon width={16} height={16} /> : <UnlinkIcon width={16} height={16} />}
-          </button>
           <button type="button" title="Duplicar" className="icon-btn icon-btn--ghost" onClick={() => duplicateElement(selected.id)}>
             <CopyIcon width={16} height={16} />
           </button>
-          <button
-            type="button"
-            title={selected.locked ? 'Desbloquear' : 'Bloquear — evita arrastrarlo o redimensionarlo por accidente'}
-            className={`icon-btn icon-btn--ghost ${selected.locked ? 'banner-editor__toolbar-btn--active' : ''}`}
-            onClick={() => toggleLocked(selected.id)}
-          >
-            {selected.locked ? <UnlockIcon width={16} height={16} /> : <LockIcon width={16} height={16} />}
-          </button>
           <button type="button" title="Eliminar" className="icon-btn icon-btn--ghost" onClick={() => removeElement(selected.id)}>
             <TrashIcon width={16} height={16} />
+          </button>
+          <button
+            type="button"
+            title="Más opciones — estilo, posición, vincular, bloquear…"
+            className="icon-btn icon-btn--ghost"
+            onClick={() => setActiveSheet('estilo')}
+          >
+            <MoreIcon width={16} height={16} />
           </button>
         </div>
       )}
@@ -2083,6 +2266,14 @@ export default function BannerEditor({
           >
             <ImageIcon width={18} height={18} />
             Fondo
+          </button>
+          <button
+            type="button"
+            className={`banner-editor__tabbar-btn ${activeSheet === 'ajustes' ? 'banner-editor__tabbar-btn--active' : ''}`}
+            onClick={() => setActiveSheet((prev) => (prev === 'ajustes' ? null : 'ajustes'))}
+          >
+            <SettingsIcon width={18} height={18} />
+            Ajustes
           </button>
         </div>
       )}
