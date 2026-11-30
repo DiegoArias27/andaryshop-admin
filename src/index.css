@@ -1417,6 +1417,16 @@ img {
   background: var(--gray-100);
 }
 
+/* Big enough to actually recognize the product at a glance (which print,
+   which color) instead of needing to open the gallery just to tell two
+   similar rows apart — used on Productos specifically. */
+.admin-table__thumb--lg {
+  width: 72px;
+  min-width: 72px;
+  max-width: 72px;
+  height: 72px;
+}
+
 .admin-table__thumb-btn {
   padding: 0;
   border: none;
@@ -1915,6 +1925,36 @@ img {
   gap: 16px;
   margin-bottom: 24px;
   flex-wrap: wrap;
+}
+
+.editor-header__title-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.editor-header__thumb-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+/* Big enough to actually recognize the product by its photo, right where
+   the page title is — the whole reason this exists is to avoid needing to
+   scroll down and open Imágenes just to confirm what's being edited. */
+.editor-header__thumb {
+  width: 84px;
+  height: 84px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--gray-100);
+}
+
+.editor-header__thumb--empty {
+  background: var(--gray-100);
 }
 
 .editor-header p {

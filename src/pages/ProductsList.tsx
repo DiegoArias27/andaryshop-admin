@@ -812,10 +812,10 @@ export default function ProductsList() {
                           }}
                           aria-label="Ver imagen en grande"
                         >
-                          <img src={p.main_image_url} alt="" className="admin-table__thumb" />
+                          <img src={p.main_image_url} alt="" className="admin-table__thumb admin-table__thumb--lg" />
                         </button>
                       ) : (
-                        <div className="admin-table__thumb admin-table__thumb--empty" />
+                        <div className="admin-table__thumb admin-table__thumb--lg admin-table__thumb--empty" />
                       )}
                     </td>
                     <td className="admin-table__cell--title">

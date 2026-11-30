@@ -124,6 +124,7 @@ export default function ProductEditor() {
   const location = useLocation()
   const variantsRef = useRef<VariantsEditorHandle>(null)
   const variantsSectionRef = useRef<HTMLDivElement>(null)
+  const imagesSectionRef = useRef<HTMLDivElement>(null)
 
   const [categories, setCategories] = useState<Category[]>([])
   const [brands, setBrands] = useState<Brand[]>([])
@@ -811,8 +812,28 @@ export default function ProductEditor() {
       </button>
 
       <div className="editor-header">
-        <div>
-          <h1>{isNewProduct ? 'Nuevo Producto' : 'Editar Producto'}</h1>
+        <div className="editor-header__title-group">
+          {!isNewProduct && (() => {
+            const topImageUrl = [...images].sort((a, b) => a.sort_order - b.sort_order)[0]?.image_url ?? product?.main_image_url ?? null
+            return (
+              <button
+                type="button"
+                className="editor-header__thumb-btn"
+                onClick={() => imagesSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                aria-label="Ir a la sección de imágenes"
+              >
+                {topImageUrl ? (
+                  <img src={topImageUrl} alt="" className="editor-header__thumb" />
+                ) : (
+                  <div className="editor-header__thumb editor-header__thumb--empty" />
+                )}
+              </button>
+            )
+          })()}
+          <div>
+            <h1>{isNewProduct ? 'Nuevo Producto' : 'Editar Producto'}</h1>
+            {!isNewProduct && product && <p className="page-block__hint">{product.name}</p>}
+          </div>
         </div>
         {isNewProduct && <span className="badge-pill">Borrador</span>}
       </div>
@@ -883,7 +904,7 @@ export default function ProductEditor() {
           )}
 
           {product && (
-            <div className="card">
+            <div className="card" ref={imagesSectionRef}>
               <GalleryManager
                 productId={product.id}
                 productName={product.name}
