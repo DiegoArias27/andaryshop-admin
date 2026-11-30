@@ -4214,18 +4214,24 @@ img {
      bottom (see its own comment) so the last bit of scrollable content
      doesn't end up hidden underneath it. */
   padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  /* BannerEditor (its only real child, besides an occasional error message)
+     fills this completely — see .banner-editor's own flex: 1 below — so the
+     canvas gets the full available height instead of hugging its own,
+     usually much shorter, aspect-ratio-driven content height. */
+  display: flex;
+  flex-direction: column;
 }
 
 .banner-editor {
-  position: relative; /* anchors .banner-editor__sheet to this card's own bottom edge, not the viewport */
+  position: relative; /* anchors .banner-editor__floating-actions etc. */
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
   gap: 12px;
-  margin: 12px 0;
-  padding: 14px;
-  border: 1px solid var(--gray-200);
-  border-radius: 14px;
-  background: var(--gray-50);
+  /* No more card look (background/border/padding) — this now always fills
+     its own dedicated full-screen page (see .banner-fullscreen-editor), so
+     a boxed-in "card" around it just reads as a redundant frame. */
 }
 
 /* Canva-style bottom sheet — slides up from the actual bottom of the screen
@@ -4373,15 +4379,15 @@ img {
   background: var(--red);
 }
 
-/* Shown only while pinch-zoomed in (canvasZoom > 1) — stays put as the
-   canvas area scrolls under it (see its sticky position) so there's always
-   an easy way back to the normal fit-to-width size without having to
-   reverse-pinch precisely. */
+/* Shown only while pinch-zoomed in (canvasZoom > 1) — pinned to the actual
+   screen (not to .banner-editor__canvas-area's own scroll, which pans as
+   the banner is dragged around) so there's always an easy way back to the
+   normal fit-to-width size without having to reverse-pinch precisely. */
 .banner-editor__zoom-reset {
-  position: sticky;
-  top: 8px;
-  left: 8px;
-  z-index: 5;
+  position: fixed;
+  top: calc(54px + env(safe-area-inset-top));
+  right: 16px;
+  z-index: 215;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -4447,21 +4453,27 @@ img {
   color: var(--white);
 }
 
-/* Fixed at the device's PREVIEW size and clips the (larger) canvas inside
-   it down to that box — the canvas itself renders at full size and is
-   shrunk with a CSS transform (see below), so this wrapper is what actually
-   reserves the compact on-screen footprint and rounds/frames it. */
+/* Fills all the vertical space .banner-editor itself has (which, now that
+   every other section lives in a position: fixed sheet, is the room between
+   the full-screen header and the bottom tabbar) — not just whatever height
+   the banner's own aspect ratio happens to need, so there's real room for
+   the banner to sit centered in, and to actually grow into once zoomed
+   in (see canvasZoom) instead of being capped at some fraction of the
+   screen. overflow: auto is what lets zoomed content pan via scroll. */
 .banner-editor__canvas-area {
   position: relative; /* anchors .banner-editor__floating-actions to this box */
+  display: flex;
+  flex: 1;
+  min-height: 0;
   width: 100%;
   min-width: 0;
+  overflow: auto;
 }
 
 .banner-editor__canvas-wrap {
   position: relative;
   overflow: hidden;
   border-radius: 12px;
-  box-shadow: 0 0 0 1px var(--gray-200);
   max-width: 100%;
 }
 

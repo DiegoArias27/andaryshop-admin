@@ -887,6 +887,25 @@ export default function BannerEditor({
   useEffect(() => {
     setCanvasZoom(1)
   }, [device])
+  // The first frame canvasZoom goes above 1, the content suddenly grows
+  // past the viewport and (since it can no longer stay CSS-centered — see
+  // the canvas-wrap style below) snaps to its top-left corner. Centering the
+  // SCROLL POSITION right then (once per zoom "session" — not on every
+  // subsequent pinch step, which would fight the user's own panning) keeps
+  // the zoom feeling anchored on the banner instead of jumping to a corner.
+  const hasCenteredZoomRef = useRef(false)
+  useLayoutEffect(() => {
+    if (canvasZoom <= 1) {
+      hasCenteredZoomRef.current = false
+      return
+    }
+    if (hasCenteredZoomRef.current) return
+    const el = canvasAreaRef.current
+    if (!el) return
+    el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
+    el.scrollTop = (el.scrollHeight - el.clientHeight) / 2
+    hasCenteredZoomRef.current = true
+  }, [canvasZoom])
   useEffect(() => {
     const maybeEl = canvasAreaRef.current
     if (!maybeEl) return
@@ -894,6 +913,15 @@ export default function BannerEditor({
     let pinchStartDist: number | null = null
     let pinchStartZoom = 1
     let lastMid: { x: number; y: number } | null = null
+    // One-finger pan once zoomed in — only when the touch starts on the
+    // canvas BACKGROUND, never on an element (that still drags/moves the
+    // element as always). PAN_THRESHOLD keeps a plain tap-to-deselect
+    // working (a tap jitters a pixel or two but should never pan/eat the
+    // click) — only a real drag past that distance starts panning.
+    const PAN_THRESHOLD = 6
+    let panStart: { x: number; y: number } | null = null
+    let panLast: { x: number; y: number } | null = null
+    let panActive = false
     function dist(touches: TouchList) {
       const dx = touches[0].clientX - touches[1].clientX
       const dy = touches[0].clientY - touches[1].clientY
@@ -902,11 +930,19 @@ export default function BannerEditor({
     function mid(touches: TouchList) {
       return { x: (touches[0].clientX + touches[1].clientX) / 2, y: (touches[0].clientY + touches[1].clientY) / 2 }
     }
+    function isBackgroundTarget(target: EventTarget | null) {
+      return target instanceof HTMLElement && !target.closest('.banner-editor__el, .banner-editor__plaque, .banner-editor__resize-handle')
+    }
     function onTouchStart(e: TouchEvent) {
       if (e.touches.length === 2) {
         pinchStartDist = dist(e.touches)
         pinchStartZoom = canvasZoomRef.current
         lastMid = mid(e.touches)
+        panStart = panLast = null
+        panActive = false
+      } else if (e.touches.length === 1 && canvasZoomRef.current > 1 && isBackgroundTarget(e.target)) {
+        panStart = panLast = { x: e.touches[0].clientX, y: e.touches[0].clientY }
+        panActive = false
       }
     }
     function onTouchMove(e: TouchEvent) {
@@ -930,12 +966,27 @@ export default function BannerEditor({
           el.scrollTop -= m.y - lastMid.y
         }
         lastMid = m
+      } else if (e.touches.length === 1 && panStart && panLast) {
+        const t = e.touches[0]
+        if (!panActive && Math.hypot(t.clientX - panStart.x, t.clientY - panStart.y) > PAN_THRESHOLD) {
+          panActive = true
+        }
+        if (panActive) {
+          e.preventDefault()
+          el.scrollLeft -= t.clientX - panLast.x
+          el.scrollTop -= t.clientY - panLast.y
+        }
+        panLast = { x: t.clientX, y: t.clientY }
       }
     }
     function onTouchEnd(e: TouchEvent) {
       if (e.touches.length < 2) {
         pinchStartDist = null
         lastMid = null
+      }
+      if (e.touches.length < 1) {
+        panStart = panLast = null
+        panActive = false
       }
     }
     el.addEventListener('touchstart', onTouchStart, { passive: true })
@@ -2082,22 +2133,35 @@ export default function BannerEditor({
       </BannerEditorSheet>
       )}
 
-      <div
-        ref={canvasAreaRef}
-        className="banner-editor__canvas-area"
-        style={canvasZoom > 1 ? { overflow: 'auto', maxHeight: '65vh' } : undefined}
-      >
       {canvasZoom > 1 && (
         <button type="button" className="banner-editor__zoom-reset" onClick={() => setCanvasZoom(1)}>
           {Math.round(canvasZoom * 100)}% ✕
         </button>
       )}
       <div
+        ref={canvasAreaRef}
+        className="banner-editor__canvas-area"
+        style={{
+          // Centered at 1x (safe — nothing overflows yet). Once zoomed, the
+          // content outgrows the box on purpose, and centering a flex child
+          // that overflows a scrollable container is unreliable across
+          // browsers (part of the start can become unreachable by
+          // scrolling) — left/top-aligned instead, with scroll position
+          // centered once in JS right as zooming begins (see
+          // hasCenteredZoomRef above).
+          alignItems: canvasZoom === 1 ? 'center' : 'flex-start',
+          justifyContent: canvasZoom === 1 ? 'center' : 'flex-start',
+        }}
+      >
+      <div
         className="banner-editor__canvas-wrap"
         style={{
           width: effectivePreviewWidth,
           aspectRatio: resolvedDeviceRatios[device].ratio,
-          margin: '0 auto',
+          // canvas-area centers this itself now (flex) — flexShrink: 0 so a
+          // zoomed-in (deliberately too-wide-to-fit) width doesn't just get
+          // squeezed back down to fit, which would silently cancel zooming.
+          flexShrink: 0,
         }}
       >
         <div
