@@ -1391,8 +1391,13 @@ export default function Orders() {
               </form>
             </div>
           )}
-          <button type="button" className="orders-search-fab" onClick={() => setShowSearch((v) => !v)}>
-            <SearchIcon width={16} height={16} /> {showSearch ? 'Cerrar' : 'Buscar venta'}
+          <button
+            type="button"
+            className="orders-search-fab"
+            onClick={() => setShowSearch((v) => !v)}
+            aria-label={showSearch ? 'Cerrar búsqueda' : 'Buscar venta'}
+          >
+            <SearchIcon width={18} height={18} />
           </button>
         </>
       )}

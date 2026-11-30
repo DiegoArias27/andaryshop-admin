@@ -4916,7 +4916,13 @@ img {
 
 .specific-product-picker__mode-btn {
   flex: 1 1 140px;
-  min-width: 0;
+  /* NOT min-width: 0 — that let this shrink past its own text's width,
+     which (buttons don't clip their content the way an input/select does)
+     overflowed it straight into the next element instead of wrapping.
+     white-space/word-break below is the real guarantee against that: the
+     text always wraps within its own box, however narrow. */
+  white-space: normal;
+  overflow-wrap: break-word;
   padding: 6px 10px;
   border: 1px solid var(--gray-200);
   border-radius: 8px;
@@ -5977,77 +5983,71 @@ img {
 
 /* Floating, same treatment as .sales-stats__mobile-fab — not an inline
    block in the page flow (that version overflowed narrow screens once the
-   label+input+button stopped having room to wrap). Positioned opposite
-   corner from that FAB (bottom-right vs. bottom-center) so both can be on
-   screen without overlapping. */
+   label+input+button stopped having room to wrap). Icon-only and round, a
+   fixed offset to the right of that FAB's own centered position, so the
+   two read as a pair without needing to measure either one's real width.
+   On desktop (where the stats FAB doesn't render at all) this one just
+   floats on its own near the same spot — still a normal floating button. */
 .orders-search-fab {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
   position: fixed;
-  right: 20px;
+  left: calc(50% + 100px);
   bottom: 20px;
+  transform: translateX(-50%);
   z-index: 40;
+  width: 50px;
+  height: 50px;
   background: var(--black);
   color: var(--white);
   border: none;
   border-radius: 999px;
-  padding: 13px 20px;
-  font-size: 16px;
-  font-weight: 700;
-  font-family: inherit;
   cursor: pointer;
   box-shadow: 0 10px 30px rgba(13, 13, 13, 0.3);
 }
 
 .orders-search-panel {
   position: fixed;
-  right: 20px;
-  bottom: 76px;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
   z-index: 40;
-  max-width: calc(100vw - 40px);
+  width: min(420px, calc(100vw - 32px));
   background: var(--white);
-  border-radius: 14px;
-  padding: 16px;
+  border-radius: 16px;
+  padding: 24px;
   box-shadow: 0 10px 30px rgba(13, 13, 13, 0.25);
-}
-
-/* Estadísticas' own FAB sits bottom-center at this width too (see
-   .sales-stats__mobile-fab) — stacked higher here instead of just further
-   right, since a centered ~170px button and a right-anchored one both
-   near 150-170px wide would otherwise overlap on a typical phone. */
-@media (max-width: 899px) {
-  .orders-search-fab {
-    bottom: 80px;
-  }
-
-  .orders-search-panel {
-    bottom: 136px;
-  }
 }
 
 .orders-search-panel__row {
   display: flex;
   align-items: flex-end;
-  gap: 8px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
 .orders-search-panel__row label {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 16px;
+  gap: 8px;
+  flex: 1 1 auto;
+  font-size: 17px;
   font-weight: 600;
   color: var(--gray-600);
 }
 
 .orders-search-panel__row input {
   border: 1px solid var(--gray-200);
-  border-radius: 8px;
-  padding: 10px 12px;
+  border-radius: 10px;
+  padding: 14px 16px;
+  font-size: 18px;
+  width: 100%;
+}
+
+.orders-search-panel__row button {
+  padding: 14px 20px;
   font-size: 16px;
-  width: 140px;
 }
 
 .restock-history__search {
