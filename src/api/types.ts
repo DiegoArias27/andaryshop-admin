@@ -792,6 +792,7 @@ export interface CashCutSettings {
   enabled: number
   frequency: 'daily' | 'weekly'
   hour: number
+  minute: number
   /** Only meaningful when frequency = 'weekly'. 0 = domingo .. 6 = sábado
    * (matches JS's Date#getDay()). */
   weekday: number | null
@@ -802,6 +803,7 @@ export interface CashCutSettingsUpdate {
   enabled?: boolean
   frequency?: 'daily' | 'weekly'
   hour?: number
+  minute?: number
   weekday?: number | null
 }
 

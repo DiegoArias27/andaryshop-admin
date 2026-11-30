@@ -424,7 +424,8 @@ img {
   margin-left: 6px;
 }
 
-.notification-row__read-btn {
+.notification-row__read-btn,
+.notification-row__delete-btn {
   flex-shrink: 0;
 }
 

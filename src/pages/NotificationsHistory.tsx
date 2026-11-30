@@ -39,6 +39,14 @@ export default function NotificationsHistory() {
     api.markNotificationRead(id).catch(() => {})
   }
 
+  function handleDelete(id: number) {
+    const wasUnread = rows.find((n) => n.id === id)?.read_at == null
+    setRows((prev) => prev.filter((n) => n.id !== id))
+    setTotal((prev) => Math.max(0, prev - 1))
+    if (wasUnread) setUnread((prev) => Math.max(0, prev - 1))
+    api.deleteNotification(id).catch(() => {})
+  }
+
   async function handleMarkAll() {
     setRows((prev) => prev.map((n) => ({ ...n, read_at: n.read_at ?? new Date().toISOString() })))
     setUnread(0)
@@ -73,7 +81,7 @@ export default function NotificationsHistory() {
         <>
           <ul className="notification-row-list notification-row-list--page">
             {rows.map((n) => (
-              <NotificationRow key={n.id} notification={n} onRead={handleRead} />
+              <NotificationRow key={n.id} notification={n} onRead={handleRead} onDelete={handleDelete} />
             ))}
           </ul>
 

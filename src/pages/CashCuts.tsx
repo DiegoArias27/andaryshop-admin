@@ -18,7 +18,7 @@ const WEEKDAY_LABELS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'V
 function computeNextSlot(settings: CashCutSettings): Date {
   const now = new Date()
   const slot = new Date(now)
-  slot.setHours(settings.hour, 0, 0, 0)
+  slot.setHours(settings.hour, settings.minute, 0, 0)
   if (settings.frequency === 'daily') {
     if (slot <= now) slot.setDate(slot.getDate() + 1)
     return slot
@@ -89,11 +89,12 @@ export default function CashCuts() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, [weekStart])
 
-  async function handleDeleteCut(id: number) {
+  async function handleDeleteCut(id: number, isLatest: boolean) {
     const ok = await confirmDialog({
       title: '¿Eliminar este corte?',
-      message:
-        'Solo puede eliminarse el corte más reciente — las ventas que incluía vuelven a contar como "sin cortar" hasta el próximo corte. No afecta las ventas en sí.',
+      message: isLatest
+        ? 'Es el corte más reciente — las ventas que incluía vuelven a contar como "sin cortar" hasta el próximo corte. No afecta las ventas en sí.'
+        : 'Es un corte anterior, no el más reciente — las ventas que incluía se quedan sin ningún corte asociado (no vuelven a aparecer como "sin cortar"). No afecta las ventas en sí.',
       confirmLabel: 'Eliminar',
       danger: true,
     })
@@ -156,13 +157,14 @@ export default function CashCuts() {
                   ))}
                 </select>
               )}
-              <select value={settings.hour} onChange={(e) => updateSettings({ hour: Number(e.target.value) })}>
-                {Array.from({ length: 24 }, (_, h) => (
-                  <option key={h} value={h}>
-                    {String(h).padStart(2, '0')}:00
-                  </option>
-                ))}
-              </select>
+              <input
+                type="time"
+                value={`${String(settings.hour).padStart(2, '0')}:${String(settings.minute).padStart(2, '0')}`}
+                onChange={(e) => {
+                  const [h, m] = e.target.value.split(':').map(Number)
+                  if (Number.isInteger(h) && Number.isInteger(m)) updateSettings({ hour: h, minute: m })
+                }}
+              />
               <span className="cash-cut-automation__next">
                 Próximo corte: {computeNextSlot(settings).toLocaleString('es-MX')}
               </span>
@@ -287,11 +289,13 @@ export default function CashCuts() {
               >
                 Ver en Ventas
               </Link>
-              {isCurrentWeek && index === 0 && (
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => handleDeleteCut(cut.id)}>
-                  Eliminar
-                </button>
-              )}
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={() => handleDeleteCut(cut.id, isCurrentWeek && index === 0)}
+              >
+                Eliminar
+              </button>
             </div>
           </div>
         ))}

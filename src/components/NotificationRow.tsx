@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import type { AppNotification } from '../api/types'
 import { notificationLink } from '../utils/notificationLink'
 import ImageLightbox from './ImageLightbox'
-import { CheckIcon, NoStockIcon, ScissorsIcon, WarningIcon, WhatsappIcon } from './icons'
+import { CheckIcon, NoStockIcon, ScissorsIcon, TrashIcon, WarningIcon, WhatsappIcon } from './icons'
 
 function iconFor(type: AppNotification['type']) {
   if (type === 'out_of_stock') return <NoStockIcon width={16} height={16} fill="currentColor" style={{ color: 'var(--red)' }} />
@@ -30,9 +30,11 @@ function timeAgo(iso: string): string {
 export default function NotificationRow({
   notification,
   onRead,
+  onDelete,
 }: {
   notification: AppNotification
   onRead: (id: number) => void
+  onDelete?: (id: number) => void
 }) {
   const [viewerOpen, setViewerOpen] = useState(false)
   const unread = !notification.read_at
@@ -74,6 +76,21 @@ export default function NotificationRow({
           title="Marcar como leída"
         >
           <CheckIcon width={14} height={14} />
+        </button>
+      )}
+      {onDelete && (
+        <button
+          type="button"
+          className="icon-btn icon-btn--ghost notification-row__delete-btn"
+          onClick={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            onDelete(notification.id)
+          }}
+          aria-label="Eliminar notificación"
+          title="Eliminar notificación"
+        >
+          <TrashIcon width={14} height={14} />
         </button>
       )}
     </>

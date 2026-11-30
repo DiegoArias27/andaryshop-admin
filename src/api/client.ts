@@ -385,6 +385,7 @@ export const api = {
   },
   markNotificationRead: (id: number) => request<void>(`/notifications/${id}/read`, { method: 'POST' }),
   markAllNotificationsRead: () => request<void>('/notifications/read-all', { method: 'POST' }),
+  deleteNotification: (id: number) => request<void>(`/notifications/${id}`, { method: 'DELETE' }),
 }
 
 export { TOKEN_KEY }
