@@ -846,28 +846,23 @@ export default function BannerEditor({
    * size), up to 3 = zoomed all the way in. Grows the canvas's own real
    * on-screen width (not just a cosmetic CSS transform — see
    * effectivePreviewWidth below), same as before. Panning, though, is now a
-   * plain translate (panY) applied directly to canvas-wrap instead of
-   * native scroll: canvas-wrap is anchored centered (left/top: 50%, see its
-   * style below) and panY shifts it up/down from there. A transform is
-   * simple and always does exactly what it's told, regardless of flex/
-   * overflow layout details — driving a real scrollLeft/scrollTop instead
-   * depends on the browser agreeing an element actually overflows its
-   * container, which turned out not to be reliable here.
-   *
-   * Only vertical panning exists (no panX) — horizontally it always stays
-   * centered (zoom just grows the banner symmetrically out from the middle,
-   * same as its left: 50% anchor already does on its own); only the height
-   * reliably outgrows the screen on a short, wide banner, so that's the
-   * only direction worth dragging around in. */
+   * plain translate (pan) applied directly to canvas-wrap instead of native
+   * scroll: canvas-wrap is anchored centered (left/top: 50%, see its style
+   * below) and pan shifts it from there, in either direction on either
+   * axis. A transform is simple and always does exactly what it's told,
+   * regardless of flex/overflow layout details — driving a real
+   * scrollLeft/scrollTop instead depends on the browser agreeing an element
+   * actually overflows its container, which turned out not to be reliable
+   * here. */
   const [canvasZoom, setCanvasZoom] = useState(1)
   const canvasZoomRef = useRef(1)
-  const [panY, setPanY] = useState(0)
+  const [pan, setPan] = useState({ x: 0, y: 0 })
   useEffect(() => {
     canvasZoomRef.current = canvasZoom
   }, [canvasZoom])
   function resetZoom() {
     setCanvasZoom(1)
-    setPanY(0)
+    setPan({ x: 0, y: 0 })
   }
   // Switching device while zoomed in would otherwise keep the same zoom/pan
   // position on a canvas that just changed shape — disorienting, so it
@@ -875,23 +870,32 @@ export default function BannerEditor({
   useEffect(() => {
     resetZoom()
   }, [device])
-  // The single source of truth for "how far can panY go" — re-checks
-  // against the ACTUAL rendered sizes (not an estimate) after every zoom
-  // change AND every pan update. The banner starts vertically centered
-  // (panY = 0, see canvas-wrap's own top: 50% anchor) with its overflow
-  // split evenly above and below the frame, so dragging it down by half
-  // that overflow reveals the rest of the top edge, and up by the same
-  // amount reveals the rest of the bottom edge — past either point there's
-  // nothing left to reveal, so that's the clamp in each direction. Zooming
-  // back out shrinks that half-overflow progressively, pulling panY back
-  // toward 0 on its own, landing exactly centered again once back at 1x.
+  // The single source of truth for "how far can pan go" on each axis —
+  // re-checks against the ACTUAL rendered sizes (not an estimate) after
+  // every zoom change AND every pan update. The banner starts centered
+  // (pan = {0,0}, see canvas-wrap's own left/top: 50% anchor) with its
+  // overflow split evenly on both sides of the frame on each axis, so
+  // dragging it by half that axis's overflow reveals the rest of the
+  // far edge in that direction — past that point there's nothing left to
+  // reveal, so that's the clamp. Zooming back out shrinks both axes'
+  // half-overflow progressively, pulling pan back toward {0,0} on its own,
+  // landing exactly centered again once back at 1x.
   useLayoutEffect(() => {
     const wrap = canvasWrapRef.current
     const area = canvasAreaRef.current
     if (!wrap || !area) return
-    const maxPan = Math.max(0, (wrap.getBoundingClientRect().height - area.clientHeight) / 2)
-    setPanY((y) => Math.min(maxPan, Math.max(-maxPan, y)))
-  }, [canvasZoom, panY])
+    const wrapRect = wrap.getBoundingClientRect()
+    const maxPanX = Math.max(0, (wrapRect.width - area.clientWidth) / 2)
+    const maxPanY = Math.max(0, (wrapRect.height - area.clientHeight) / 2)
+    setPan((p) => {
+      const x = Math.min(maxPanX, Math.max(-maxPanX, p.x))
+      const y = Math.min(maxPanY, Math.max(-maxPanY, p.y))
+      // Same object back when nothing actually needed clamping — otherwise
+      // this effect (which depends on `pan`) would re-trigger itself every
+      // time just from creating a new {x, y} object with identical values.
+      return x === p.x && y === p.y ? p : { x, y }
+    })
+  }, [canvasZoom, pan])
   useEffect(() => {
     const maybeEl = canvasAreaRef.current
     if (!maybeEl) return
@@ -940,10 +944,11 @@ export default function BannerEditor({
         const scale = dist(e.touches) / pinchStartDist
         setCanvasZoom(Math.min(3, Math.max(1, pinchStartZoom * scale)))
         const m = mid(e.touches)
-        // Only the vertical component of the pinch's own movement pans —
-        // horizontal stays centered no matter how the pinch drifts
-        // sideways (see panY's own comment above).
-        if (lastMid) setPanY((y) => y + (m.y - lastMid!.y))
+        if (lastMid) {
+          const dx = m.x - lastMid.x
+          const dy = m.y - lastMid.y
+          setPan((p) => ({ x: p.x + dx, y: p.y + dy }))
+        }
         lastMid = m
       } else if (e.touches.length === 1 && panStart && panLast) {
         const t = e.touches[0]
@@ -952,8 +957,9 @@ export default function BannerEditor({
         }
         if (panActive) {
           e.preventDefault()
+          const dx = t.clientX - panLast.x
           const dy = t.clientY - panLast.y
-          setPanY((y) => y + dy)
+          setPan((p) => ({ x: p.x + dx, y: p.y + dy }))
         }
         panLast = { x: t.clientX, y: t.clientY }
       }
@@ -1003,12 +1009,12 @@ export default function BannerEditor({
       top: Math.max(0, nodeRect.top - areaRect.top - 40),
       left: Math.max(0, nodeRect.left - areaRect.left),
     })
-    // panY/canvasZoom aren't read directly above, but both move/resize the
+    // pan/canvasZoom aren't read directly above, but both move/resize the
     // element this is measuring (canvas-wrap's own transform) — without
     // them here this would only re-measure on selection/device/content
     // changes and visibly drift away from the element as soon as it's
     // panned or zoomed.
-  }, [selectedId, device, elements, panY, canvasZoom])
+  }, [selectedId, device, elements, pan, canvasZoom])
 
   // Drives the "Desvincular"/"Vincular todos" buttons' own active state and
   // the persistent status line below them — otherwise the only feedback
@@ -2176,14 +2182,14 @@ export default function BannerEditor({
           // instead of genuinely growing — overridden off here once zoomed.
           maxWidth: canvasZoom > 1 ? 'none' : undefined,
           aspectRatio: resolvedDeviceRatios[device].ratio,
-          // Always centered (left/top: 50% + the -50%/-50% translate below
-          // — no horizontal pan exists, see panY's own comment) — panY (the
-          // pinch/one-finger pan above, clamped by the layout effect above)
-          // shifts it up/down from that centered point.
+          // Always centered by default (left/top: 50% + the -50%/-50%
+          // translate below) — pan (the pinch/one-finger drag above,
+          // clamped by the layout effect above) shifts it from that
+          // centered point, in either direction on either axis.
           position: 'absolute',
           left: '50%',
           top: '50%',
-          transform: `translate(-50%, calc(-50% + ${panY}px))`,
+          transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px))`,
         }}
       >
         <div
