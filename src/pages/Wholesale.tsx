@@ -175,19 +175,28 @@ export default function Wholesale() {
         <div className="card">
           <h2>Rangos de mayoreo</h2>
           {groups.length > 1 && (
-            <select
-              className="category-select"
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              style={{ marginBottom: 12 }}
-            >
-              <option value="">Todas las secciones</option>
-              {groups.map(([categoryId]) => (
-                <option key={categoryId ?? 'all'} value={categoryId === null ? ALL_CATEGORIES_VALUE : String(categoryId)}>
-                  {categoryId === null ? ALL_CATEGORIES_LABEL : categories.find((c) => c.id === categoryId)?.name ?? '—'}
-                </option>
-              ))}
-            </select>
+            <div className="products-toolbar__checks" style={{ marginBottom: 12 }}>
+              <button
+                type="button"
+                className={`filter-check-pill ${categoryFilter === '' ? 'filter-check-pill--active' : ''}`}
+                onClick={() => setCategoryFilter('')}
+              >
+                Todas las secciones
+              </button>
+              {groups.map(([categoryId]) => {
+                const value = categoryId === null ? ALL_CATEGORIES_VALUE : String(categoryId)
+                return (
+                  <button
+                    key={categoryId ?? 'all'}
+                    type="button"
+                    className={`filter-check-pill ${categoryFilter === value ? 'filter-check-pill--active' : ''}`}
+                    onClick={() => setCategoryFilter(value)}
+                  >
+                    {categoryId === null ? ALL_CATEGORIES_LABEL : categories.find((c) => c.id === categoryId)?.name ?? '—'}
+                  </button>
+                )
+              })}
+            </div>
           )}
           {groups.length === 0 && <p className="state-msg">Aún no hay rangos de mayoreo configurados.</p>}
           {groups.length > 0 && visibleGroups.length === 0 && (
