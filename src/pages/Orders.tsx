@@ -1374,6 +1374,12 @@ export default function Orders() {
         <>
           {showSearch && (
             <div className="orders-search-panel">
+              <div className="orders-search-panel__header">
+                <strong>Buscar venta</strong>
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowSearch(false)}>
+                  Cerrar
+                </button>
+              </div>
               <form onSubmit={handleOrderNumberSearch} className="orders-search-panel__row">
                 <label>
                   Número de venta
