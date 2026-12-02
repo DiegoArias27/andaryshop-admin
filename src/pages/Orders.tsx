@@ -857,9 +857,21 @@ function OrderCard({
 
           {error && <p className="form-error">{error}</p>}
           {error?.startsWith('Stock insuficiente') && (
-            <button type="button" className="btn btn--ghost btn--sm" onClick={handleCancelForStock}>
-              Cancelar pedido (sin stock)
-            </button>
+            <div className="order-card__actions">
+              <button
+                type="button"
+                className="btn btn--accent btn--sm"
+                onClick={() => {
+                  setShowPaymentPicker(false)
+                  startEdit()
+                }}
+              >
+                Quitar del pedido y confirmar el resto
+              </button>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={handleCancelForStock}>
+                Cancelar todo el pedido (sin stock)
+              </button>
+            </div>
           )}
 
           {isPending && !showPaymentPicker && (
