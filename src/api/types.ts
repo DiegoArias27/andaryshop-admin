@@ -637,6 +637,11 @@ export interface Order {
   customer_phone: string | null
   notes: string | null
   status: OrderStatus
+  /** Set when cancelOrder was given a reason (most commonly the exact
+   * "Stock insuficiente — ..." message confirmOrder's own stock check just
+   * blocked) — null for a pending/confirmed order, or one cancelled before
+   * this field existed. */
+  cancel_reason: string | null
   /** 'whatsapp' — sent by a customer from the storefront; 'pos' — rung up
    * in-person from Punto de venta (already confirmed the moment it exists). */
   source: OrderSource

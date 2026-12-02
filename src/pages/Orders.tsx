@@ -565,6 +565,29 @@ function OrderCard({
     }
   }
 
+  // Shown right under that same error, only when it's specifically the
+  // "Stock insuficiente — pide X, hay Y" one confirmOrder's own stock check
+  // just blocked (a second pedido racing the first one for the last few
+  // units, say) — passes that exact message straight through as the
+  // cancellation reason, so the customer's own tracking page shows
+  // precisely why instead of a bare "Cancelado".
+  async function handleCancelForStock() {
+    const ok = await confirmDialog({
+      title: '¿Cancelar este pedido por falta de stock?',
+      message: 'El cliente verá este motivo en el seguimiento de su pedido. No afecta el stock (nunca se había descontado).',
+      confirmLabel: 'Cancelar pedido',
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      await api.cancelOrder(order.id, error ?? 'Sin stock disponible')
+      onChanged()
+      toast('Pedido cancelado por falta de stock')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error al cancelar', 'error')
+    }
+  }
+
   async function handleSavePhone() {
     setSavingPhone(true)
     try {
@@ -833,6 +856,11 @@ function OrderCard({
           {order.notes && <p className="order-card__notes">Notas: {order.notes}</p>}
 
           {error && <p className="form-error">{error}</p>}
+          {error?.startsWith('Stock insuficiente') && (
+            <button type="button" className="btn btn--ghost btn--sm" onClick={handleCancelForStock}>
+              Cancelar pedido (sin stock)
+            </button>
+          )}
 
           {isPending && !showPaymentPicker && (
             <div className="order-card__actions">

@@ -329,7 +329,8 @@ export const api = {
     request<Order>(`/orders/${id}/fulfillment-status`, { method: 'PATCH', body: JSON.stringify({ fulfillmentStatus }) }),
   confirmOrder: (id: number, paymentMethod?: PaymentMethod | null) =>
     request<Order>(`/orders/${id}/confirm`, { method: 'POST', body: JSON.stringify({ paymentMethod }) }),
-  cancelOrder: (id: number) => request<void>(`/orders/${id}/cancel`, { method: 'POST' }),
+  cancelOrder: (id: number, reason?: string) =>
+    request<void>(`/orders/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }),
   cancelConfirmedOrder: (id: number, password: string) =>
     request<Order>(`/orders/${id}/cancel-confirmed`, { method: 'POST', body: JSON.stringify({ password }) }),
   createPosSale: (data: PosSaleInput) => request<Order>('/orders/pos', { method: 'POST', body: JSON.stringify(data) }),
