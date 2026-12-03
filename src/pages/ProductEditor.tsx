@@ -843,7 +843,12 @@ export default function ProductEditor() {
           })()}
           <div>
             <h1>{isNewProduct ? 'Nuevo Producto' : 'Editar Producto'}</h1>
-            {!isNewProduct && product && <p className="page-block__hint">{product.name}</p>}
+            {!isNewProduct && product && (
+              <p className="page-block__hint">
+                {product.name}
+                {form.isNew && <span className="tag" style={{ marginLeft: 8 }}>Nuevo modelo</span>}
+              </p>
+            )}
           </div>
         </div>
         {isNewProduct && <span className="badge-pill">Borrador</span>}
