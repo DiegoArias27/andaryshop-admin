@@ -320,13 +320,20 @@ function StatTable({
   )
 }
 
-function itemLineTotal(item: OrderItem): number {
+// outOfStock (a pending order's own items that currently have zero stock —
+// see OrderCard's outOfStockVariantIds) never counts toward the total: it
+// can't actually be delivered as-is, so it shouldn't still look like
+// something owed. Always empty for a confirmed order — stock was already
+// deducted for exactly what was charged, so a LATER stock change must never
+// retroactively change a sale that already happened.
+function itemLineTotal(item: OrderItem, outOfStock: Set<number> = new Set()): number {
   if (item.is_gift) return 0
+  if (item.variant_id != null && outOfStock.has(item.variant_id)) return 0
   return Math.max(0, Number(item.unit_price) - Number(item.discount_amount)) * item.quantity
 }
 
-function orderTotal(order: Order): number {
-  const gross = order.items.reduce((sum, i) => sum + itemLineTotal(i), 0)
+function orderTotal(order: Order, outOfStock: Set<number> = new Set()): number {
+  const gross = order.items.reduce((sum, i) => sum + itemLineTotal(i, outOfStock), 0)
   return Math.max(0, gross - Number(order.discount_amount))
 }
 
@@ -341,9 +348,9 @@ function returnNetDiff(r: ReturnRecord): number {
  * recorded (order_items are a snapshot, never edited after the fact) — so
  * the sale would otherwise still look like it's "charging" for an item
  * that's since come back. Nets that out for display only. */
-function netOrderTotal(order: Order, returns: ReturnRecord[]): number {
+function netOrderTotal(order: Order, returns: ReturnRecord[], outOfStock: Set<number> = new Set()): number {
   const adjustment = returns.reduce((sum, r) => sum + returnNetDiff(r), 0)
-  return Math.max(0, orderTotal(order) + adjustment)
+  return Math.max(0, orderTotal(order, outOfStock) + adjustment)
 }
 
 /** Splits one order's lines into sections by which package/collection they
@@ -692,8 +699,17 @@ function OrderCard({
   const statusClass = showsReturnStatus ? 'returned' : order.status
   const statusLabel = showsReturnStatus ? returnStatusLabel : STATUS_LABELS[order.status]
 
-  const grossTotal = orderTotal(order)
-  const netTotal = netOrderTotal(order, returns)
+  // Only a still-pending order can have a "no longer has stock" line — see
+  // itemLineTotal's own comment on why a confirmed sale never gets this.
+  const outOfStockVariantIds = new Set<number>()
+  if (order.status === 'pending') {
+    for (const item of order.items) {
+      if (item.variant_id != null && stockForVariant(item.variant_id) === 0) outOfStockVariantIds.add(item.variant_id)
+    }
+  }
+
+  const grossTotal = orderTotal(order, outOfStockVariantIds)
+  const netTotal = netOrderTotal(order, returns, outOfStockVariantIds)
   const netAdjustment = returns.reduce((sum, r) => sum + returnNetDiff(r), 0)
   // Whichever way it went (money owed to the store or back to the
   // customer), name it plainly instead of just showing a smaller number.
@@ -828,10 +844,13 @@ function OrderCard({
                           -{formatPrice(item.discount_amount)} c/u{item.discount_reason ? ` · ${item.discount_reason}` : ''}
                         </span>
                       )}
+                      {item.variant_id != null && outOfStockVariantIds.has(item.variant_id) && (
+                        <span className="tag tag--outofstock">Sin stock</span>
+                      )}
                     </span>
                     <span className="order-card__item-qty">x{item.quantity}</span>
                     <span className="order-card__item-price">
-                      {item.is_gift ? 'Gratis' : formatPrice(itemLineTotal(item))}
+                      {item.is_gift ? 'Gratis' : formatPrice(itemLineTotal(item, outOfStockVariantIds))}
                     </span>
                     {item.product_id != null && (
                       <Link
