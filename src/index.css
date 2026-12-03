@@ -7692,6 +7692,12 @@ button.dashboard-kpi:hover {
   gap: 10px;
 }
 
+.ranked-bars__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .ranked-bars__row {
   display: flex;
   align-items: center;

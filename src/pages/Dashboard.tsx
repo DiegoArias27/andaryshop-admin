@@ -10,6 +10,7 @@ import CardListSkeleton from '../components/CardListSkeleton'
 import { PackageIcon, WarningIcon, NoStockIcon, LayersIcon, CartIcon, CashIcon, CloseIcon } from '../components/icons'
 import { STATE_KEY, NO_BRAND_VALUE, type PersistedListState } from './ProductsList'
 import { QUICK_RANGE_LABELS, computeQuickRange, type QuickRange } from '../utils/dateRanges'
+import { stockClass } from '../utils/stock'
 
 const DEFAULT_RANGE = computeQuickRange('this_week')!
 
@@ -29,6 +30,9 @@ interface RankedItem {
   images?: LightboxImage[]
   thumbUrl?: string | null
   onClick?: () => void
+  /** Stock por marca only — each size's own stock, shown as chips under the
+   * bar so a low/out size doesn't stay hidden inside the brand's total. */
+  sizeBreakdown?: { size: string; stock: number }[]
 }
 
 /** A single-hue ranked bar list — every row is the same color, only the bar
@@ -42,11 +46,15 @@ function RankedBarList({
   valueLabel,
   onViewImage,
   emptyMessage,
+  lowStockThreshold = 5,
+  lowStockEnabled = false,
 }: {
   items: RankedItem[]
   valueLabel: (value: number) => string
   onViewImage?: (images: LightboxImage[]) => void
   emptyMessage: string
+  lowStockThreshold?: number
+  lowStockEnabled?: boolean
 }) {
   if (items.length === 0) return <p className="state-msg">{emptyMessage}</p>
   const max = Math.max(1, ...items.map((i) => i.value))
@@ -62,35 +70,45 @@ function RankedBarList({
   return (
     <div className="ranked-bars">
       {items.map((item) => (
-        <div
-          key={item.key}
-          className={`ranked-bars__row ${item.onClick ? 'ranked-bars__row--clickable' : ''}`}
-          role={item.onClick ? 'button' : undefined}
-          tabIndex={item.onClick ? 0 : undefined}
-          onClick={item.onClick}
-          onKeyDown={(e) => handleRowKeyDown(e, item.onClick)}
-        >
-          {item.thumbUrl !== undefined &&
-            (item.thumbUrl ? (
-              <button
-                type="button"
-                className="ranked-bars__thumb-btn"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  if (item.images) onViewImage?.(item.images)
-                }}
-                aria-label="Ver imagen en grande"
-              >
-                <img src={item.thumbUrl} alt="" className="ranked-bars__thumb" />
-              </button>
-            ) : (
-              <div className="ranked-bars__thumb ranked-bars__thumb--empty" />
-            ))}
-          <span className="ranked-bars__label">{item.label}</span>
-          <div className="ranked-bars__track">
-            <div className="ranked-bars__fill" style={{ width: `${(item.value / max) * 100}%` }} />
+        <div key={item.key} className="ranked-bars__item">
+          <div
+            className={`ranked-bars__row ${item.onClick ? 'ranked-bars__row--clickable' : ''}`}
+            role={item.onClick ? 'button' : undefined}
+            tabIndex={item.onClick ? 0 : undefined}
+            onClick={item.onClick}
+            onKeyDown={(e) => handleRowKeyDown(e, item.onClick)}
+          >
+            {item.thumbUrl !== undefined &&
+              (item.thumbUrl ? (
+                <button
+                  type="button"
+                  className="ranked-bars__thumb-btn"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (item.images) onViewImage?.(item.images)
+                  }}
+                  aria-label="Ver imagen en grande"
+                >
+                  <img src={item.thumbUrl} alt="" className="ranked-bars__thumb" />
+                </button>
+              ) : (
+                <div className="ranked-bars__thumb ranked-bars__thumb--empty" />
+              ))}
+            <span className="ranked-bars__label">{item.label}</span>
+            <div className="ranked-bars__track">
+              <div className="ranked-bars__fill" style={{ width: `${(item.value / max) * 100}%` }} />
+            </div>
+            <span className="ranked-bars__value">{valueLabel(item.value)}</span>
           </div>
-          <span className="ranked-bars__value">{valueLabel(item.value)}</span>
+          {item.sizeBreakdown && item.sizeBreakdown.length > 0 && (
+            <div className="size-stock-chips">
+              {item.sizeBreakdown.map(({ size, stock }) => (
+                <span key={size} className={`size-stock-chip ${stockClass(stock, lowStockThreshold, lowStockEnabled)}`}>
+                  {size} {stock}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       ))}
     </div>
@@ -247,13 +265,16 @@ export default function Dashboard() {
   // of them) have something stable to compare stockBrandKey against.
   const stockBrandEntries = useMemo(() => {
     if (!stockCategorySlug) return []
-    const map = new Map<string, { value: number; brandId: number | null; brandKey: string }>()
+    const map = new Map<string, { value: number; brandId: number | null; brandKey: string; bySize: Map<string, number> }>()
     for (const p of activeProducts) {
       if (p.category_slug !== stockCategorySlug) continue
       const brand = p.brand_name ?? 'Sin marca'
       const brandKey = p.brand_id == null ? NO_BRAND_VALUE : String(p.brand_id)
-      const entry = map.get(brand) ?? { value: 0, brandId: p.brand_id, brandKey }
+      const entry = map.get(brand) ?? { value: 0, brandId: p.brand_id, brandKey, bySize: new Map<string, number>() }
       entry.value += totalStockOf(p)
+      for (const v of p.variants) {
+        entry.bySize.set(v.size, (entry.bySize.get(v.size) ?? 0) + v.stock)
+      }
       map.set(brand, entry)
     }
     return [...map.entries()].map(([label, rest]) => ({ label, ...rest })).sort((a, b) => b.value - a.value)
@@ -261,10 +282,13 @@ export default function Dashboard() {
 
   const stockByBrand = useMemo(() => {
     const categoryId = categories.find((c) => c.slug === stockCategorySlug)?.id ?? null
-    return stockBrandEntries.map(({ label, value, brandId }) => ({
+    return stockBrandEntries.map(({ label, value, brandId, bySize }) => ({
       key: label,
       label,
       value,
+      sizeBreakdown: [...bySize.entries()]
+        .sort((a, b) => SIZE_ORDER.indexOf(a[0]) - SIZE_ORDER.indexOf(b[0]))
+        .map(([size, stock]) => ({ size, stock })),
       onClick: () => goToProducts({ categoryId: categoryId != null ? String(categoryId) : '', brandId: brandFilterValue(brandId) }),
     }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -480,6 +504,8 @@ export default function Dashboard() {
                 items={stockByBrand}
                 valueLabel={(v) => `${v} u.`}
                 emptyMessage="Aún no hay productos activos con stock en esta categoría."
+                lowStockThreshold={lowStockThreshold}
+                lowStockEnabled={lowStockEnabled}
               />
             ) : (
               <RankedBarList
