@@ -392,6 +392,33 @@ export default function ProductEditor() {
     }
   }
 
+  // Same immediate-save idea as handleCategoryChange/handleNeckTypeChange —
+  // a toggle switch reads as already-done the instant it flips, not as a
+  // pending change waiting on its own Guardar button.
+  async function handleIsNewChange(value: boolean) {
+    if (isNewProduct || !id) return
+    const merged: FormState = { ...savedForm, isNew: value }
+    try {
+      await api.updateProduct(Number(id), toApiPayload(merged))
+      setForm((prev) => ({ ...prev, isNew: value }))
+      setSavedForm(merged)
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error al guardar', 'error')
+    }
+  }
+
+  async function handleIsActiveChange(value: boolean) {
+    if (isNewProduct || !id) return
+    const merged: FormState = { ...savedForm, isActive: value }
+    try {
+      await api.updateProduct(Number(id), toApiPayload(merged))
+      setForm((prev) => ({ ...prev, isActive: value }))
+      setSavedForm(merged)
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error al guardar', 'error')
+    }
+  }
+
   async function handleToggleTag(tagId: number) {
     if (!id) return
     const next = new Set(productTagIds)
@@ -459,9 +486,14 @@ export default function ProductEditor() {
     try {
       const categoryId = overrides.categoryId ?? ''
       const brandId = overrides.brandId ?? ''
+      // Playeras is by far the common case and almost always redondo — this
+      // just saves the extra tap on every single new shirt; still editable
+      // from the Cuello switches right after, same as any other product.
+      const isPlayeras = categories.find((c) => String(c.id) === categoryId)?.slug === 'playeras'
       const base: FormState = {
         ...emptyForm,
         ...overrides,
+        neckType: isPlayeras ? 'redondo' : emptyForm.neckType,
         // Falls back to a placeholder on the rare "producto igual" of a
         // product that never had a category or brand set — the backend
         // rejects a blank name outright, and an empty draft is still better
@@ -667,19 +699,12 @@ export default function ProductEditor() {
 
   const visibilityFields = (
     <>
-      <ToggleSwitch
-        label="Nuevo"
-        hint="Marcar como novedad"
-        checked={form.isNew}
-        onChange={(v) => updateField('isNew', v)}
-        disabled={savingSection === 'visibility'}
-      />
+      <ToggleSwitch label="Nuevo" hint="Marcar como novedad" checked={form.isNew} onChange={handleIsNewChange} />
       <ToggleSwitch
         label="Activo en tienda"
         hint="Visible para clientes"
         checked={form.isActive}
-        onChange={(v) => updateField('isActive', v)}
-        disabled={savingSection === 'visibility'}
+        onChange={handleIsActiveChange}
       />
       {product && (
         <div className="bestseller-status">
@@ -1006,11 +1031,9 @@ export default function ProductEditor() {
           <SectionCard
             title="Visibilidad"
             badge={!form.isActive && <span className="variants-editor__empty-hint">Oculto en tienda</span>}
-            dirty={isSectionDirty('visibility')}
-            saving={savingSection === 'visibility'}
-            error={sectionErrors.visibility}
-            onCancel={() => handleCancelSection('visibility')}
-            onSave={() => handleSaveSection('visibility')}
+            hideActions
+            dirty={false}
+            saving={false}
           >
             {visibilityFields}
           </SectionCard>

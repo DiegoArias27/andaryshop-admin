@@ -6400,16 +6400,18 @@ img {
 /* Floating, same treatment as .sales-stats__mobile-fab — not an inline
    block in the page flow (that version overflowed narrow screens once the
    label+input+button stopped having room to wrap). Icon-only and round, a
-   fixed offset to the right of that FAB's own centered position, so the
-   two read as a pair without needing to measure either one's real width.
-   On desktop (where the stats FAB doesn't render at all) this one just
-   floats on its own near the same spot — still a normal floating button. */
+   fixed offset to the LEFT of that FAB's own centered position (not the
+   right — that used to land right on top of .back-to-top's fixed spot at
+   the right edge on narrow screens), so the two read as a pair without
+   needing to measure either one's real width. On desktop (where the stats
+   FAB doesn't render at all) this one just floats on its own near the same
+   spot — still a normal floating button. */
 .orders-search-fab {
   display: flex;
   align-items: center;
   justify-content: center;
   position: fixed;
-  left: calc(50% + 130px);
+  left: calc(50% - 130px);
   bottom: 20px;
   transform: translateX(-50%);
   z-index: 40;
