@@ -1174,6 +1174,13 @@ img {
   flex-wrap: wrap;
 }
 
+.page-block__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .page-block__hint {
   color: var(--gray-600);
   font-size: 16px;
@@ -3336,6 +3343,35 @@ img {
 }
 
 .stock-flag--low {
+  color: var(--amber);
+}
+
+.size-stock-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.size-stock-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--gray-100);
+  color: var(--gray-600);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.size-stock-chip.stock-flag--out {
+  background: rgba(224, 18, 48, 0.08);
+  color: var(--red);
+}
+
+.size-stock-chip.stock-flag--low {
+  background: rgba(245, 158, 11, 0.14);
   color: var(--amber);
 }
 

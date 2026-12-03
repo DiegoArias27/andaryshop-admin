@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import type { Brand, Category, DiscountType, NeckType, Product, ProductCollectionMembership } from '../api/types'
 import { formatPrice } from '../utils/currency'
 import { getProductPriceInfo } from '../utils/discount'
+import { stockClass } from '../utils/stock'
 import {
   CheckSquareIcon,
   CloseIcon,
@@ -28,6 +29,18 @@ function totalStockOf(p: Product): number {
 }
 
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Unitalla'] as const
+
+// Stock summed across every color for each size — a size can have several
+// color variants, and what matters here is just "is this size available".
+function stockBySize(p: Product): { size: string; stock: number }[] {
+  const bySize = new Map<string, number>()
+  for (const v of p.variants) {
+    bySize.set(v.size, (bySize.get(v.size) ?? 0) + v.stock)
+  }
+  return [...bySize.entries()]
+    .sort((a, b) => SIZES.indexOf(a[0] as (typeof SIZES)[number]) - SIZES.indexOf(b[0] as (typeof SIZES)[number]))
+    .map(([size, stock]) => ({ size, stock }))
+}
 // Distinct from '' ("Todas las marcas" — no filter at all), so the brand
 // select can ALSO filter to specifically the products with no brand set.
 // Exported — Dashboard's own "stock por marca"/"marca más vendida" links
@@ -596,7 +609,7 @@ export default function ProductsList() {
     <div className="page-block">
       <div className="page-block__header">
         <h1>Productos</h1>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div className="page-block__header-actions">
           {products.some((p) => p.is_new) && (
             <button type="button" className="btn btn--ghost" disabled={applying} onClick={handleClearAllNewTags}>
               Quitar "Nuevo" a todos
@@ -893,7 +906,21 @@ export default function ProductsList() {
                         formatPrice(p.price)
                       )}
                     </td>
-                    <td data-label="Stock total">{totalStock}</td>
+                    <td data-label="Stock total">
+                      <strong className={stockClass(totalStock, lowStockThreshold, lowStockEnabled)}>{totalStock}</strong>
+                      {p.variants.length > 0 && (
+                        <div className="size-stock-chips">
+                          {stockBySize(p).map(({ size, stock }) => (
+                            <span
+                              key={size}
+                              className={`size-stock-chip ${stockClass(stock, lowStockThreshold, lowStockEnabled)}`}
+                            >
+                              {size} {stock}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </td>
                     <td data-label="Vendidas">{salesCounts.get(p.id) ?? 0}</td>
                     <td data-label="Estado">
                       {totalStock === 0 ? (
