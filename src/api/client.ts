@@ -323,7 +323,13 @@ export const api = {
     return request<OrdersResponse>(`/orders${qs ? `?${qs}` : ''}`)
   },
   getOrder: (id: number) => request<Order>(`/orders/${id}`),
-  getOrderAllTimeStats: () => request<{ revenue: number; itemsSold: number }>('/orders/stats/all-time'),
+  getOrderAllTimeStats: (range: { from?: string; to?: string } = {}) => {
+    const params = new URLSearchParams()
+    if (range.from) params.set('from', range.from)
+    if (range.to) params.set('to', range.to)
+    const qs = params.toString()
+    return request<{ revenue: number; itemsSold: number }>(`/orders/stats/all-time${qs ? `?${qs}` : ''}`)
+  },
   updateOrder: (id: number, data: OrderUpdateInput) =>
     request<Order>(`/orders/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   updateOrderPhone: (id: number, phone: string | null) =>

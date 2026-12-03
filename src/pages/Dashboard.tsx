@@ -7,8 +7,11 @@ import ImageLightbox, { type LightboxImage } from '../components/ImageLightbox'
 import { productGallery } from '../utils/productGallery'
 import { formatPrice } from '../utils/currency'
 import CardListSkeleton from '../components/CardListSkeleton'
-import { PackageIcon, WarningIcon, NoStockIcon, LayersIcon, CartIcon, CashIcon } from '../components/icons'
+import { PackageIcon, WarningIcon, NoStockIcon, LayersIcon, CartIcon, CashIcon, CloseIcon } from '../components/icons'
 import { STATE_KEY, NO_BRAND_VALUE, type PersistedListState } from './ProductsList'
+import { QUICK_RANGE_LABELS, computeQuickRange, type QuickRange } from '../utils/dateRanges'
+
+const DEFAULT_RANGE = computeQuickRange('this_week')!
 
 function totalStockOf(p: Product): number {
   return p.variants.reduce((sum, v) => sum + v.stock, 0)
@@ -125,6 +128,29 @@ export default function Dashboard() {
   // best overall", with a specific category as an optional narrowing.
   const [soldCategorySlug, setSoldCategorySlug] = useState<string | null>(null)
 
+  // "Productos vendidos"/"Total vendido" are scoped to this — hidden behind
+  // a button instead of sitting open next to the KPIs (see periodPanelOpen),
+  // same idea as Ventas' own Periodo filter but tucked away since this is
+  // just two numbers, not a whole filtered table.
+  const [quickRange, setQuickRange] = useState<QuickRange>('this_week')
+  const [periodFrom, setPeriodFrom] = useState(DEFAULT_RANGE.from)
+  const [periodTo, setPeriodTo] = useState(DEFAULT_RANGE.to)
+  const [periodPanelOpen, setPeriodPanelOpen] = useState(false)
+
+  function handleQuickRangeChange(range: QuickRange) {
+    setQuickRange(range)
+    const computed = computeQuickRange(range)
+    if (computed) {
+      setPeriodFrom(computed.from)
+      setPeriodTo(computed.to)
+    }
+  }
+
+  function handleManualDateChange(setter: (v: string) => void, value: string) {
+    setter(value)
+    setQuickRange('custom')
+  }
+
   useEffect(() => {
     let ignore = false
     api
@@ -141,16 +167,25 @@ export default function Dashboard() {
         if (!ignore) setCategories(data)
       })
       .catch(() => {})
-    // Its own separate calls, failing silently — one missing stat is a much
-    // smaller problem than blocking the whole page on it.
+    // Its own separate call, failing silently — one missing stat is a much
+    // smaller problem than blocking the whole page on it. Unscoped by
+    // period on purpose — only the two period-aware KPIs below need that,
+    // "Marca más vendida"/"Modelo más vendido" stay all-time.
     api
       .getProductSalesCounts()
       .then((rows) => {
         if (!ignore) setSalesCounts(new Map(rows.map((r) => [r.productId, r.sold])))
       })
       .catch(() => {})
+    return () => {
+      ignore = true
+    }
+  }, [])
+
+  useEffect(() => {
+    let ignore = false
     api
-      .getOrderAllTimeStats()
+      .getOrderAllTimeStats({ from: periodFrom, to: periodTo })
       .then((data) => {
         if (!ignore) setAllTimeStats(data)
       })
@@ -158,7 +193,7 @@ export default function Dashboard() {
     return () => {
       ignore = true
     }
-  }, [])
+  }, [periodFrom, periodTo])
 
   useEffect(() => {
     if (stockCategorySlug !== null || categories.length === 0) return
@@ -204,12 +239,6 @@ export default function Dashboard() {
       }).length,
     [activeProducts, lowStockThreshold]
   )
-  const totalUnitsSold = useMemo(() => {
-    let sum = 0
-    for (const v of salesCounts.values()) sum += v
-    return sum
-  }, [salesCounts])
-
   // The main ask — stock of a given category (Playeras by default), grouped
   // by brand, so an admin can see at a glance which brand needs restocking
   // first. Each row remembers its own brand_id/brandKey (not just its
@@ -329,7 +358,46 @@ export default function Dashboard() {
 
   return (
     <div className="page-block">
-      <h1>Dashboard</h1>
+      <div className="page-block__header">
+        <h1>Dashboard</h1>
+        <button type="button" className="btn btn--ghost period-trigger" onClick={() => setPeriodPanelOpen(true)}>
+          Periodo: {QUICK_RANGE_LABELS[quickRange]}
+        </button>
+      </div>
+
+      {periodPanelOpen && (
+        <div className="period-panel-overlay" onClick={() => setPeriodPanelOpen(false)}>
+          <div className="period-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="period-panel__header">
+              <h2>Periodo</h2>
+              <button type="button" className="icon-btn" onClick={() => setPeriodPanelOpen(false)} aria-label="Cerrar">
+                <CloseIcon />
+              </button>
+            </div>
+            <p className="page-block__hint">
+              Aplica a "Productos vendidos" y "Total vendido" — el resto del Dashboard siempre es de todo el tiempo.
+            </p>
+            <label className="form-field">
+              Periodo
+              <select value={quickRange} onChange={(e) => handleQuickRangeChange(e.target.value as QuickRange)}>
+                {(Object.keys(QUICK_RANGE_LABELS) as QuickRange[]).map((r) => (
+                  <option key={r} value={r}>
+                    {QUICK_RANGE_LABELS[r]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="form-field">
+              Desde
+              <input type="date" value={periodFrom} onChange={(e) => handleManualDateChange(setPeriodFrom, e.target.value)} />
+            </label>
+            <label className="form-field">
+              Hasta
+              <input type="date" value={periodTo} onChange={(e) => handleManualDateChange(setPeriodTo, e.target.value)} />
+            </label>
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <CardListSkeleton rows={2} cardClassName="card" />
@@ -360,7 +428,7 @@ export default function Dashboard() {
             </button>
             <div className="dashboard-kpi">
               <CartIcon className="dashboard-kpi__icon" style={{ color: 'var(--pink)' }} />
-              <span className="dashboard-kpi__value">{totalUnitsSold}</span>
+              <span className="dashboard-kpi__value">{allTimeStats ? allTimeStats.itemsSold : '—'}</span>
               <span className="dashboard-kpi__label">Productos vendidos</span>
             </div>
             <div className="dashboard-kpi">
