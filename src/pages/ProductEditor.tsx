@@ -56,7 +56,10 @@ const emptyForm = {
   categoryId: '',
   neckType: '' as '' | NeckType,
   mainImageUrl: null as string | null,
-  isNew: false,
+  // Defaults on so a fresh product is tagged "Nuevo modelo" without the
+  // admin having to flip it per item every week — Productos has a button
+  // to clear the tag off everything once the batch stops being new.
+  isNew: true,
   isFeatured: false,
   // Starts hidden, matching the "Borrador" badge shown while creating —
   // without this a brand-new product (no sizes, no photos yet) is live in

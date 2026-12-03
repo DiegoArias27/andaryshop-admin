@@ -418,6 +418,40 @@ export default function ProductsList() {
     }
   }
 
+  // Covers retagging a specific batch (e.g. a shipment that was created
+  // before this label existed) without opening each product by hand.
+  async function handleBulkMarkNew(isNew: boolean) {
+    if (selectedIds.length === 0) return
+    setApplying(true)
+    try {
+      const updated = await api.bulkSetNew(selectedIds, isNew)
+      setProducts((prev) => prev.map((p) => updated.find((u) => u.id === p.id) ?? p))
+      toast(isNew ? 'Marcados como nuevo modelo' : 'Etiqueta quitada')
+      setSelectedIds([])
+    } finally {
+      setApplying(false)
+    }
+  }
+
+  // The one-button "fin de la semana" action — no need to search product by
+  // product, this clears the tag off every product that still has it.
+  async function handleClearAllNewTags() {
+    const ok = await confirm({
+      title: '¿Quitar la etiqueta "Nuevo modelo" a todos?',
+      message: 'Se le quitará la etiqueta a todos los productos que la tengan.',
+      confirmLabel: 'Quitar a todos',
+    })
+    if (!ok) return
+    setApplying(true)
+    try {
+      const { updated } = await api.clearAllNewTags()
+      setProducts((prev) => prev.map((p) => (p.is_new ? { ...p, is_new: 0 } : p)))
+      toast(updated > 0 ? `Etiqueta quitada a ${updated} producto(s)` : 'No había productos con esa etiqueta')
+    } finally {
+      setApplying(false)
+    }
+  }
+
   const filteredProducts = useMemo(() => {
     const term = search.trim().toLowerCase()
     return products.filter((p) => {
@@ -562,9 +596,16 @@ export default function ProductsList() {
     <div className="page-block">
       <div className="page-block__header">
         <h1>Productos</h1>
-        <Link to="/productos/nuevo" className="btn btn--accent">
-          + Nuevo producto
-        </Link>
+        <div style={{ display: 'flex', gap: 8 }}>
+          {products.some((p) => p.is_new) && (
+            <button type="button" className="btn btn--ghost" disabled={applying} onClick={handleClearAllNewTags}>
+              Quitar "Nuevo" a todos
+            </button>
+          )}
+          <Link to="/productos/nuevo" className="btn btn--accent">
+            + Nuevo producto
+          </Link>
+        </div>
       </div>
 
       <div className="products-toolbar">
@@ -726,6 +767,12 @@ export default function ProductsList() {
           </button>
           <button type="button" className="btn btn--ghost btn--sm" disabled={applying} onClick={handleClearDiscount}>
             Quitar descuento
+          </button>
+          <button type="button" className="btn btn--ghost btn--sm" disabled={applying} onClick={() => handleBulkMarkNew(true)}>
+            Marcar como nuevo modelo
+          </button>
+          <button type="button" className="btn btn--ghost btn--sm" disabled={applying} onClick={() => handleBulkMarkNew(false)}>
+            Quitar etiqueta
           </button>
           <button type="button" className="btn btn--danger btn--sm" disabled={applying} onClick={handleBulkDelete}>
             Eliminar seleccionados

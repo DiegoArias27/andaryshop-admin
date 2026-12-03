@@ -203,6 +203,9 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ productIds, discountType, discountValue }),
     }),
+  bulkSetNew: (productIds: number[], isNew: boolean) =>
+    request<Product[]>('/products/bulk-new', { method: 'PATCH', body: JSON.stringify({ productIds, isNew }) }),
+  clearAllNewTags: () => request<{ updated: number }>('/products/clear-new', { method: 'PATCH' }),
 
   addVariant: (productId: number, data: VariantInput) =>
     request<ProductVariant>(`/products/${productId}/variants`, { method: 'POST', body: JSON.stringify(data) }),
