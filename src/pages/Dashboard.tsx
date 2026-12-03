@@ -134,12 +134,6 @@ export default function Dashboard() {
   // once categories load (falling back to the first one if this shop has
   // none called that), switchable to any other from there.
   const [stockCategorySlug, setStockCategorySlug] = useState<string | null>(null)
-  // "Stock por marca" itself ranks brands — picking one of its own pills
-  // (null = "Todas las marcas", the default) instead switches the same
-  // card over to "Stock por talla", ranking that one brand's stock broken
-  // down by size, so a low-stock size doesn't stay hidden inside its
-  // brand's single combined total.
-  const [stockBrandKey, setStockBrandKey] = useState<string | null>(null)
   // Same idea for "Marca más vendida", but null means "todas" here (its own
   // extra option alongside the real categories) — that broader, all-
   // categories ranking is the more useful default for "which brand sells
@@ -219,13 +213,6 @@ export default function Dashboard() {
     setStockCategorySlug(playeras?.slug ?? categories[0].slug)
   }, [categories, stockCategorySlug])
 
-  // Switching category can leave stockBrandKey pointing at a brand that
-  // isn't even sold in the new category — back to the "Todas las marcas"
-  // overview instead of silently showing an empty "Stock por talla".
-  useEffect(() => {
-    setStockBrandKey(null)
-  }, [stockCategorySlug])
-
   // Writes a fresh (partial) filter state for Productos' own page to pick
   // up on its next mount — the same sessionStorage key it already persists
   // itself to, so a stat's link lands with EXACTLY that filter applied and
@@ -259,10 +246,8 @@ export default function Dashboard() {
   )
   // The main ask — stock of a given category (Playeras by default), grouped
   // by brand, so an admin can see at a glance which brand needs restocking
-  // first. Each row remembers its own brand_id/brandKey (not just its
-  // display name) so clicking it can deep-link Productos by the real id,
-  // and so the brand pills below (switching to "Stock por talla" for one
-  // of them) have something stable to compare stockBrandKey against.
+  // first. Each row remembers its own brand_id (not just its display name)
+  // so clicking it can deep-link Productos by the real id.
   const stockBrandEntries = useMemo(() => {
     if (!stockCategorySlug) return []
     const map = new Map<string, { value: number; brandId: number | null; brandKey: string; bySize: Map<string, number> }>()
@@ -293,42 +278,6 @@ export default function Dashboard() {
     }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stockBrandEntries, stockCategorySlug, categories])
-
-  // Same category's stock for just ONE brand (stockBrandKey), broken down
-  // by size instead — picking a brand pill switches "Stock por marca" over
-  // to this view (see the card's own JSX) so a size running low doesn't
-  // stay hidden inside that brand's single combined stock number.
-  const stockBySize = useMemo(() => {
-    if (!stockCategorySlug || stockBrandKey == null) return []
-    const categoryId = categories.find((c) => c.slug === stockCategorySlug)?.id ?? null
-    const map = new Map<string, number>()
-    for (const p of activeProducts) {
-      if (p.category_slug !== stockCategorySlug) continue
-      const brandKey = p.brand_id == null ? NO_BRAND_VALUE : String(p.brand_id)
-      if (brandKey !== stockBrandKey) continue
-      for (const v of p.variants) {
-        map.set(v.size, (map.get(v.size) ?? 0) + v.stock)
-      }
-    }
-    return [...map.entries()]
-      .map(([label, value]) => ({
-        key: label,
-        label,
-        value,
-        onClick: () =>
-          goToProducts({
-            categoryId: categoryId != null ? String(categoryId) : '',
-            brandId: stockBrandKey,
-            sizeFilter: label,
-          }),
-      }))
-      .sort((a, b) => {
-        const ai = SIZE_ORDER.indexOf(a.label)
-        const bi = SIZE_ORDER.indexOf(b.label)
-        return (ai === -1 ? SIZE_ORDER.length : ai) - (bi === -1 ? SIZE_ORDER.length : bi)
-      })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeProducts, stockCategorySlug, stockBrandKey, categories])
 
   // All-time confirmed, non-gift units sold (from salesCounts), rolled up
   // by brand — across the whole catalog by default (soldCategorySlug ===
@@ -463,7 +412,7 @@ export default function Dashboard() {
           </div>
 
           <div className="card">
-            <h2>{stockBrandKey == null ? 'Stock por marca' : `Stock por talla — ${stockBrandEntries.find((b) => b.brandKey === stockBrandKey)?.label ?? ''}`}</h2>
+            <h2>Stock por marca</h2>
             {categories.length > 0 && (
               <div className="products-toolbar__checks">
                 {categories.map((c) => (
@@ -478,42 +427,13 @@ export default function Dashboard() {
                 ))}
               </div>
             )}
-            {stockBrandEntries.length > 0 && (
-              <div className="products-toolbar__checks" style={{ marginTop: 6 }}>
-                <button
-                  type="button"
-                  className={`filter-check-pill ${stockBrandKey == null ? 'filter-check-pill--active' : ''}`}
-                  onClick={() => setStockBrandKey(null)}
-                >
-                  Todas las marcas
-                </button>
-                {stockBrandEntries.map((b) => (
-                  <button
-                    key={b.brandKey}
-                    type="button"
-                    className={`filter-check-pill ${stockBrandKey === b.brandKey ? 'filter-check-pill--active' : ''}`}
-                    onClick={() => setStockBrandKey(b.brandKey)}
-                  >
-                    {b.label}
-                  </button>
-                ))}
-              </div>
-            )}
-            {stockBrandKey == null ? (
-              <RankedBarList
-                items={stockByBrand}
-                valueLabel={(v) => `${v} u.`}
-                emptyMessage="Aún no hay productos activos con stock en esta categoría."
-                lowStockThreshold={lowStockThreshold}
-                lowStockEnabled={lowStockEnabled}
-              />
-            ) : (
-              <RankedBarList
-                items={stockBySize}
-                valueLabel={(v) => `${v} u.`}
-                emptyMessage="Esta marca no tiene stock en esta categoría."
-              />
-            )}
+            <RankedBarList
+              items={stockByBrand}
+              valueLabel={(v) => `${v} u.`}
+              emptyMessage="Aún no hay productos activos con stock en esta categoría."
+              lowStockThreshold={lowStockThreshold}
+              lowStockEnabled={lowStockEnabled}
+            />
           </div>
 
           <div className="dashboard-grid">
