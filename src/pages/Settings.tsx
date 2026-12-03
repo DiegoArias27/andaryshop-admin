@@ -12,6 +12,7 @@ type DraftSettings = {
   lowStockEnabled: boolean
   bestsellerMinQty: string
   bestsellerLimit: string
+  redirectRailwayDomain: boolean
 }
 
 function toDraft(s: AppSettings): DraftSettings {
@@ -22,6 +23,7 @@ function toDraft(s: AppSettings): DraftSettings {
     lowStockEnabled: !!s.low_stock_enabled,
     bestsellerMinQty: String(s.bestseller_min_qty),
     bestsellerLimit: String(s.bestseller_limit),
+    redirectRailwayDomain: !!s.redirect_railway_domain,
   }
 }
 
@@ -44,7 +46,7 @@ export default function Settings() {
 
   const dirty = !!settings && !!draft && JSON.stringify(toDraft(settings)) !== JSON.stringify(draft)
 
-  function updateField(key: Exclude<keyof DraftSettings, 'lowStockEnabled'>, value: string) {
+  function updateField(key: Exclude<keyof DraftSettings, 'lowStockEnabled' | 'redirectRailwayDomain'>, value: string) {
     setDraft((d) => (d ? { ...d, [key]: value } : d))
   }
 
@@ -60,6 +62,7 @@ export default function Settings() {
         lowStockEnabled: draft.lowStockEnabled,
         bestsellerMinQty: Number(draft.bestsellerMinQty),
         bestsellerLimit: Number(draft.bestsellerLimit),
+        redirectRailwayDomain: draft.redirectRailwayDomain,
       })
       setSettings(updated)
       setDraft(toDraft(updated))
@@ -158,6 +161,14 @@ export default function Settings() {
             />
           </label>
         </div>
+
+        <h2 style={{ marginTop: 24 }}>Dominio</h2>
+        <ToggleSwitch
+          label="Redirigir el dominio de Railway al dominio real"
+          hint='Si alguien entra a la dirección de Railway (algo así como "andaryshop.up.railway.app") lo manda automáticamente a www.andaryshop.com.mx. Apágalo solo como solución de emergencia si el dominio real falla (DNS, certificado, etc.) — así la dirección de Railway queda usable de inmediato, sin esperar a arreglar el dominio ni a un nuevo despliegue.'
+          checked={draft.redirectRailwayDomain}
+          onChange={(checked) => setDraft((d) => (d ? { ...d, redirectRailwayDomain: checked } : d))}
+        />
 
         {error && <p className="form-error">{error}</p>}
 

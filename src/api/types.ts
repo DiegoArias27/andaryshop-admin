@@ -789,6 +789,11 @@ export interface AppSettings {
   low_stock_enabled: number
   bestseller_min_qty: number
   bestseller_limit: number
+  /** On by default — the frontend's own raw *.up.railway.app address
+   * redirects to the real domain. Flip off as an instant kill switch if the
+   * real domain's DNS/certificate ever breaks, so that Railway address
+   * stays directly usable without waiting on a deploy. */
+  redirect_railway_domain: number
   updated_at: string
 }
 
@@ -799,6 +804,7 @@ export interface AppSettingsUpdate {
   lowStockEnabled?: boolean
   bestsellerMinQty?: number
   bestsellerLimit?: number
+  redirectRailwayDomain?: boolean
 }
 
 export interface CashCutSettings {
