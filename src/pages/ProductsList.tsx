@@ -7,6 +7,7 @@ import { getProductPriceInfo } from '../utils/discount'
 import { stockClass } from '../utils/stock'
 import {
   CheckSquareIcon,
+  ChevronLeftIcon,
   CloseIcon,
   FlameIcon,
   NoStockIcon,
@@ -164,6 +165,7 @@ export default function ProductsList() {
   const [onlyLowStock, setOnlyLowStock] = useState(initialState.onlyLowStock ?? false)
   const [onlyOutOfStock, setOnlyOutOfStock] = useState(initialState.onlyOutOfStock ?? false)
   const [viewerImages, setViewerImages] = useState<LightboxImage[] | null>(null)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [page, setPage] = useState(initialState.page ?? 1)
   const pageSize = 10
   const [selectedIds, setSelectedIds] = useState<number[]>([])
@@ -605,6 +607,52 @@ export default function ProductsList() {
     setPage(1)
   }
 
+  // Drives the chip row that replaced the always-visible selects/pills —
+  // the search box keeps its own inline clear button, so it isn't repeated
+  // here as a chip. Each chip clears just that one filter; "Borrar todos"
+  // (hasActiveFilters below) still clears search too.
+  const activeFilterChips: { key: string; label: string; onClear: () => void }[] = []
+  if (categoryId) {
+    activeFilterChips.push({
+      key: 'category',
+      label: categories.find((c) => String(c.id) === categoryId)?.name ?? 'Categoría',
+      onClear: () => handleCategoryChange(''),
+    })
+  }
+  if (brandId) {
+    activeFilterChips.push({
+      key: 'brand',
+      label: brandId === NO_BRAND_VALUE ? 'Sin marca' : brands.find((b) => String(b.id) === brandId)?.name ?? 'Marca',
+      onClear: () => handleBrandChange(''),
+    })
+  }
+  if (sizeFilter) {
+    activeFilterChips.push({ key: 'size', label: `Talla ${sizeFilter}`, onClear: () => handleSizeChange('') })
+  }
+  if (colorFilter) {
+    activeFilterChips.push({ key: 'color', label: colorFilter, onClear: () => handleColorChange('') })
+  }
+  if (onlyNew) activeFilterChips.push({ key: 'new', label: 'Nuevo', onClear: () => toggleBooleanFilter(setOnlyNew) })
+  if (onlyBestseller) {
+    activeFilterChips.push({ key: 'bestseller', label: 'Más vendido', onClear: () => toggleBooleanFilter(setOnlyBestseller) })
+  }
+  if (onlyDiscounted) {
+    activeFilterChips.push({ key: 'discount', label: 'Descuento', onClear: () => toggleBooleanFilter(setOnlyDiscounted) })
+  }
+  if (onlyLowStock) {
+    activeFilterChips.push({ key: 'lowstock', label: 'Bajo en stock', onClear: () => toggleBooleanFilter(setOnlyLowStock) })
+  }
+  if (onlyOutOfStock) {
+    activeFilterChips.push({ key: 'outofstock', label: 'Agotados', onClear: () => toggleBooleanFilter(setOnlyOutOfStock) })
+  }
+  if (neckTypeFilter) {
+    activeFilterChips.push({
+      key: 'neck',
+      label: neckTypeFilter === 'redondo' ? 'Cuello redondo' : 'Tipo polo',
+      onClear: () => handleNeckTypeChange(neckTypeFilter),
+    })
+  }
+
   return (
     <div className="page-block">
       <div className="page-block__header">
@@ -638,117 +686,155 @@ export default function ProductsList() {
             </button>
           )}
         </div>
-        <select className="category-select" value={categoryId} onChange={(e) => handleCategoryChange(e.target.value)}>
-          <option value="">Todas las categorías</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        <select className="category-select" value={brandId} onChange={(e) => handleBrandChange(e.target.value)}>
-          <option value="">Todas las marcas</option>
-          <option value={NO_BRAND_VALUE}>Sin marca</option>
-          {brands.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
-        <select className="category-select" value={sizeFilter} onChange={(e) => handleSizeChange(e.target.value)}>
-          <option value="">Todas las tallas</option>
-          {SIZES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-        <select className="category-select" value={colorFilter} onChange={(e) => handleColorChange(e.target.value)}>
-          <option value="">Todos los colores</option>
-          {colorOptions.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
       </div>
 
-      <div className="products-toolbar__checks">
-        <button
-          type="button"
-          className={`filter-check-pill ${onlyNew ? 'filter-check-pill--active' : ''}`}
-          onClick={() => toggleBooleanFilter(setOnlyNew)}
-        >
-          {onlyNew ? <CheckSquareIcon width={16} height={16} /> : <SquareIcon width={16} height={16} />}
-          <StarIcon width={14} height={14} fill="currentColor" style={{ color: 'var(--blue)' }} />
-          <span>Nuevo</span>
-        </button>
-        <button
-          type="button"
-          className={`filter-check-pill ${onlyBestseller ? 'filter-check-pill--active' : ''}`}
-          onClick={() => toggleBooleanFilter(setOnlyBestseller)}
-        >
-          {onlyBestseller ? <CheckSquareIcon width={16} height={16} /> : <SquareIcon width={16} height={16} />}
-          <FlameIcon width={14} height={14} fill="currentColor" style={{ color: 'var(--amber)' }} />
-          <span>Más vendido</span>
-        </button>
-        <button
-          type="button"
-          className={`filter-check-pill ${onlyDiscounted ? 'filter-check-pill--active' : ''}`}
-          onClick={() => toggleBooleanFilter(setOnlyDiscounted)}
-        >
-          {onlyDiscounted ? <CheckSquareIcon width={16} height={16} /> : <SquareIcon width={16} height={16} />}
-          <PercentIcon width={14} height={14} fill="currentColor" style={{ color: 'var(--pink)' }} />
-          <span>Descuento</span>
-        </button>
-        {lowStockEnabled && (
-          <button
-            type="button"
-            className={`filter-check-pill ${onlyLowStock ? 'filter-check-pill--active' : ''}`}
-            onClick={() => toggleBooleanFilter(setOnlyLowStock)}
-          >
-            {onlyLowStock ? <CheckSquareIcon width={16} height={16} /> : <SquareIcon width={16} height={16} />}
-            <WarningIcon width={14} height={14} fill="currentColor" style={{ color: 'var(--amber)' }} />
-            <span>Bajo en stock</span>
-          </button>
-        )}
-        <button
-          type="button"
-          className={`filter-check-pill ${onlyOutOfStock ? 'filter-check-pill--active' : ''}`}
-          onClick={() => toggleBooleanFilter(setOnlyOutOfStock)}
-        >
-          {onlyOutOfStock ? <CheckSquareIcon width={16} height={16} /> : <SquareIcon width={16} height={16} />}
-          <NoStockIcon width={14} height={14} fill="currentColor" style={{ color: 'var(--red)' }} />
-          <span>Agotados</span>
-        </button>
-        {showNeckTypeFilter && (
-          <>
-            <button
-              type="button"
-              className={`filter-check-pill ${neckTypeFilter === 'redondo' ? 'filter-check-pill--active' : ''}`}
-              onClick={() => handleNeckTypeChange('redondo')}
-            >
-              {neckTypeFilter === 'redondo' ? <CheckSquareIcon width={16} height={16} /> : <SquareIcon width={16} height={16} />}
-              <ShirtIcon width={14} height={14} style={{ color: 'var(--blue)' }} />
-              <span>Cuello redondo</span>
+      {activeFilterChips.length > 0 && (
+        <div className="active-filter-chips">
+          {activeFilterChips.map((chip) => (
+            <button key={chip.key} type="button" className="active-filter-chip" onClick={chip.onClear}>
+              {chip.label}
+              <CloseIcon width={12} height={12} />
             </button>
-            <button
-              type="button"
-              className={`filter-check-pill ${neckTypeFilter === 'polo' ? 'filter-check-pill--active' : ''}`}
-              onClick={() => handleNeckTypeChange('polo')}
-            >
-              {neckTypeFilter === 'polo' ? <CheckSquareIcon width={16} height={16} /> : <SquareIcon width={16} height={16} />}
-              <ShirtIcon width={14} height={14} style={{ color: 'var(--green)' }} />
-              <span>Tipo polo</span>
-            </button>
-          </>
-        )}
-        {hasActiveFilters && (
+          ))}
           <button type="button" className="tag tag--clear-filters" onClick={handleClearFilters}>
-            Borrar filtros
+            Borrar todos
           </button>
-        )}
-      </div>
+        </div>
+      )}
+
+      <button
+        type="button"
+        className="filters-tab"
+        onClick={() => setFiltersOpen(true)}
+        aria-label="Abrir filtros"
+      >
+        <ChevronLeftIcon width={18} height={18} />
+      </button>
+
+      {filtersOpen && (
+        <div className="filters-panel-overlay" onClick={() => setFiltersOpen(false)}>
+          <div className="filters-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="filters-panel__header">
+              <h2>Filtros</h2>
+              <button type="button" className="icon-btn" onClick={() => setFiltersOpen(false)} aria-label="Cerrar">
+                <CloseIcon />
+              </button>
+            </div>
+
+            <select className="category-select" value={categoryId} onChange={(e) => handleCategoryChange(e.target.value)}>
+              <option value="">Todas las categorías</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <select className="category-select" value={brandId} onChange={(e) => handleBrandChange(e.target.value)}>
+              <option value="">Todas las marcas</option>
+              <option value={NO_BRAND_VALUE}>Sin marca</option>
+              {brands.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+            <select className="category-select" value={sizeFilter} onChange={(e) => handleSizeChange(e.target.value)}>
+              <option value="">Todas las tallas</option>
+              {SIZES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+            <select className="category-select" value={colorFilter} onChange={(e) => handleColorChange(e.target.value)}>
+              <option value="">Todos los colores</option>
+              {colorOptions.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+
+            <div className="products-toolbar__checks">
+              <button
+                type="button"
+                className={`filter-check-pill ${onlyNew ? 'filter-check-pill--active' : ''}`}
+                onClick={() => toggleBooleanFilter(setOnlyNew)}
+              >
+                {onlyNew ? <CheckSquareIcon width={16} height={16} /> : <SquareIcon width={16} height={16} />}
+                <StarIcon width={14} height={14} fill="currentColor" style={{ color: 'var(--blue)' }} />
+                <span>Nuevo</span>
+              </button>
+              <button
+                type="button"
+                className={`filter-check-pill ${onlyBestseller ? 'filter-check-pill--active' : ''}`}
+                onClick={() => toggleBooleanFilter(setOnlyBestseller)}
+              >
+                {onlyBestseller ? <CheckSquareIcon width={16} height={16} /> : <SquareIcon width={16} height={16} />}
+                <FlameIcon width={14} height={14} fill="currentColor" style={{ color: 'var(--amber)' }} />
+                <span>Más vendido</span>
+              </button>
+              <button
+                type="button"
+                className={`filter-check-pill ${onlyDiscounted ? 'filter-check-pill--active' : ''}`}
+                onClick={() => toggleBooleanFilter(setOnlyDiscounted)}
+              >
+                {onlyDiscounted ? <CheckSquareIcon width={16} height={16} /> : <SquareIcon width={16} height={16} />}
+                <PercentIcon width={14} height={14} fill="currentColor" style={{ color: 'var(--pink)' }} />
+                <span>Descuento</span>
+              </button>
+              {lowStockEnabled && (
+                <button
+                  type="button"
+                  className={`filter-check-pill ${onlyLowStock ? 'filter-check-pill--active' : ''}`}
+                  onClick={() => toggleBooleanFilter(setOnlyLowStock)}
+                >
+                  {onlyLowStock ? <CheckSquareIcon width={16} height={16} /> : <SquareIcon width={16} height={16} />}
+                  <WarningIcon width={14} height={14} fill="currentColor" style={{ color: 'var(--amber)' }} />
+                  <span>Bajo en stock</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className={`filter-check-pill ${onlyOutOfStock ? 'filter-check-pill--active' : ''}`}
+                onClick={() => toggleBooleanFilter(setOnlyOutOfStock)}
+              >
+                {onlyOutOfStock ? <CheckSquareIcon width={16} height={16} /> : <SquareIcon width={16} height={16} />}
+                <NoStockIcon width={14} height={14} fill="currentColor" style={{ color: 'var(--red)' }} />
+                <span>Agotados</span>
+              </button>
+              {showNeckTypeFilter && (
+                <>
+                  <button
+                    type="button"
+                    className={`filter-check-pill ${neckTypeFilter === 'redondo' ? 'filter-check-pill--active' : ''}`}
+                    onClick={() => handleNeckTypeChange('redondo')}
+                  >
+                    {neckTypeFilter === 'redondo' ? <CheckSquareIcon width={16} height={16} /> : <SquareIcon width={16} height={16} />}
+                    <ShirtIcon width={14} height={14} style={{ color: 'var(--blue)' }} />
+                    <span>Cuello redondo</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`filter-check-pill ${neckTypeFilter === 'polo' ? 'filter-check-pill--active' : ''}`}
+                    onClick={() => handleNeckTypeChange('polo')}
+                  >
+                    {neckTypeFilter === 'polo' ? <CheckSquareIcon width={16} height={16} /> : <SquareIcon width={16} height={16} />}
+                    <ShirtIcon width={14} height={14} style={{ color: 'var(--green)' }} />
+                    <span>Tipo polo</span>
+                  </button>
+                </>
+              )}
+            </div>
+
+            {hasActiveFilters && (
+              <button type="button" className="btn btn--ghost" onClick={handleClearFilters}>
+                Borrar todos los filtros
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {selectedIds.length > 0 && (
         <div className="bulk-toolbar">
