@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
-import logo from '../assets/AndaryShop.jpg'
 
 export default function Login() {
   const { login } = useAuth()
@@ -59,7 +58,9 @@ export default function Login() {
         <span className="login-orb login-orb--filled login-orb--6" />
       </div>
       <form className="login-card" onSubmit={handleSubmit}>
-        <img src={logo} alt="Andary Shop" className="login-card__logo" />
+        {/* Navideño swap (Dec 2026) — original is assets/AndaryShop.jpg,
+            unused, for whenever this gets reverted after the holidays. */}
+        <img src="/favicon-navideno.png" alt="Andary Shop" className="login-card__logo" />
         <h1>
           ANDARY SHOP <span>Admin</span>
         </h1>

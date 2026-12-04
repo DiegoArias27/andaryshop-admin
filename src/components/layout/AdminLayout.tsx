@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
-import logo from '../../assets/AndaryShop.jpg'
 import BackToTop from '../BackToTop'
 import ChristmasLights from '../ChristmasLights'
 import HeldSalesWidget from '../HeldSalesWidget'
@@ -152,7 +151,7 @@ export default function AdminLayout() {
           <span className="login-orb login-orb--filled login-orb--6" />
         </div>
         <div className="admin-sidebar__brand">
-          <img src={logo} alt="Andary Shop" className="admin-sidebar__logo" />
+          <img src="/favicon-navideno.png" alt="Andary Shop" className="admin-sidebar__logo" />
           <span className="admin-sidebar__brand-text">
             ANDARY
             <em>Admin</em>
@@ -176,7 +175,7 @@ export default function AdminLayout() {
           <MenuIcon />
         </button>
         <div className="admin-topbar__brand">
-          <img src={logo} alt="Andary Shop" className="admin-topbar__logo" />
+          <img src="/favicon-navideno.png" alt="Andary Shop" className="admin-topbar__logo" />
           ANDARY Admin
         </div>
         <button className="icon-btn" onClick={logout} aria-label="Cerrar sesión">
