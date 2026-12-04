@@ -15,29 +15,41 @@ export function isPushSupported(): boolean {
   return 'serviceWorker' in navigator && 'PushManager' in window && typeof Notification !== 'undefined'
 }
 
+export type PushSubscribeResult = 'subscribed' | 'denied' | 'unsupported' | 'error'
+
 /** Requests notification permission (must be called from a user gesture),
  * registers the service worker and subscribes to push — a no-op if already
- * subscribed. Throws if the user denies permission. */
-export async function subscribeToPush(): Promise<boolean> {
-  if (!isPushSupported()) return false
+ * subscribed. Distinguishes an actual permission denial from any OTHER
+ * failure (service worker registration, reaching the VAPID endpoint, the
+ * subscribe call itself) — these used to all collapse into the same
+ * "Permiso denegado" message in the UI, which was actively misleading for
+ * debugging a real failure that had nothing to do with the permission
+ * prompt. */
+export async function subscribeToPush(): Promise<PushSubscribeResult> {
+  if (!isPushSupported()) return 'unsupported'
 
   const permission = await Notification.requestPermission()
-  if (permission !== 'granted') return false
+  if (permission !== 'granted') return 'denied'
 
-  const registration = await navigator.serviceWorker.register('/sw.js')
-  await navigator.serviceWorker.ready
+  try {
+    const registration = await navigator.serviceWorker.register('/sw.js')
+    await navigator.serviceWorker.ready
 
-  let subscription = await registration.pushManager.getSubscription()
-  if (!subscription) {
-    const { publicKey } = await api.getVapidPublicKey()
-    subscription = await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey).buffer as ArrayBuffer,
-    })
+    let subscription = await registration.pushManager.getSubscription()
+    if (!subscription) {
+      const { publicKey } = await api.getVapidPublicKey()
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey).buffer as ArrayBuffer,
+      })
+    }
+
+    await api.subscribeToPush(subscription.toJSON())
+    return 'subscribed'
+  } catch (err) {
+    console.error('[push] subscribe failed after permission was already granted:', err)
+    return 'error'
   }
-
-  await api.subscribeToPush(subscription.toJSON())
-  return true
 }
 
 export async function getPushSubscriptionStatus(): Promise<NotificationPermission | 'unsupported'> {

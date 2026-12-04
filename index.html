@@ -5,6 +5,17 @@
     <meta name="google" content="notranslate" />
     <link rel="icon" type="image/jpeg" href="/favicon.jpg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Lets "Agregar a pantalla de inicio" install this as a real standalone
+         app instead of a plain bookmark — on iOS, push notifications only
+         ever reach a site opened this way (never a regular Safari tab), and
+         Safari has historically relied on these apple-mobile-web-app-* tags
+         for that distinction more than the W3C manifest below. -->
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#0d0d0d" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Andary Admin" />
+    <link rel="apple-touch-icon" href="/favicon.jpg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

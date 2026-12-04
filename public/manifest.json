@@ -1,0 +1,14 @@
+{
+  "name": "ANDARY SHOP — Admin",
+  "short_name": "Andary Admin",
+  "description": "Panel de administración de Andary Shop",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0d0d0d",
+  "theme_color": "#0d0d0d",
+  "icons": [
+    { "src": "/favicon.jpg", "sizes": "192x192", "type": "image/jpeg" },
+    { "src": "/favicon.jpg", "sizes": "512x512", "type": "image/jpeg" }
+  ]
+}

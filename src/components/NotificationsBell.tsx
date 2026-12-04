@@ -23,7 +23,7 @@ export default function NotificationsBell() {
   const wrapRef = useRef<HTMLDivElement>(null)
   const [rows, setRows] = useState<AppNotification[]>([])
   const [unread, setUnread] = useState(0)
-  const [pushStatus, setPushStatus] = useState<'idle' | 'subscribing' | 'on' | 'denied'>('idle')
+  const [pushStatus, setPushStatus] = useState<'idle' | 'subscribing' | 'on' | 'denied' | 'error'>('idle')
   const lastSeenIdRef = useRef<number | null>(null)
   const firstLoadRef = useRef(true)
 
@@ -81,10 +81,10 @@ export default function NotificationsBell() {
   async function handleEnablePush() {
     setPushStatus('subscribing')
     try {
-      const ok = await subscribeToPush()
-      setPushStatus(ok ? 'on' : 'denied')
+      const result = await subscribeToPush()
+      setPushStatus(result === 'subscribed' ? 'on' : result === 'denied' ? 'denied' : 'error')
     } catch {
-      setPushStatus('denied')
+      setPushStatus('error')
     }
   }
 
@@ -128,8 +128,20 @@ export default function NotificationsBell() {
           <div className="notifications-bell__header">
             <h3>Notificaciones</h3>
             {pushStatus !== 'on' && isPushSupported() && (
-              <button type="button" className="btn btn--sm btn--outline" onClick={handleEnablePush} disabled={pushStatus === 'subscribing'}>
-                {pushStatus === 'subscribing' ? 'Activando…' : pushStatus === 'denied' ? 'Permiso denegado' : 'Activar avisos'}
+              <button
+                type="button"
+                className="btn btn--sm btn--outline"
+                onClick={handleEnablePush}
+                disabled={pushStatus === 'subscribing'}
+                title={pushStatus === 'error' ? 'Algo falló después del permiso — revisa la consola o inténtalo de nuevo' : undefined}
+              >
+                {pushStatus === 'subscribing'
+                  ? 'Activando…'
+                  : pushStatus === 'denied'
+                    ? 'Permiso denegado'
+                    : pushStatus === 'error'
+                      ? 'Error — reintentar'
+                      : 'Activar avisos'}
               </button>
             )}
           </div>
