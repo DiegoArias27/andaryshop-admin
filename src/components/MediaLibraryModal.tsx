@@ -36,7 +36,7 @@ export default function MediaLibraryModal({
   }, [])
 
   return createPortal(
-    <div className="confirm-overlay media-library-overlay" onClick={onCancel}>
+    <div className="confirm-overlay media-library-overlay" onClick={onCancel} data-no-pull-refresh>
       <div className="media-library-modal" onClick={(e) => e.stopPropagation()}>
         <div className="media-library-modal__header">
           <h2>Elegir de la galería</h2>

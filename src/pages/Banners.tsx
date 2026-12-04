@@ -76,6 +76,9 @@ const emptyHeroDraft = {
    * collectionId + empty categoryId = "Catálogo general". */
   categoryId: '',
   imageUrlMobile: null as string | null,
+  imageFocusMobile: null as { x: number; y: number } | null,
+  imageZoomMobile: null as number | null,
+  scrimOpacityMobile: null as number | null,
 }
 
 /** The plain (non-visual-editor) "El botón lleva a" field only has one
@@ -86,6 +89,8 @@ const emptyHeroDraft = {
  * real collection — never collides with a real id (those are numeric
  * strings). */
 const PACKAGES_LINK_SENTINEL = '__packages__'
+/** Same idea as PACKAGES_LINK_SENTINEL, for "El Cotizador". */
+const COTIZADOR_LINK_SENTINEL = '__cotizador__'
 
 function categoryCtaLink(categories: Category[], categoryId: string): string | null {
   const slug = categories.find((c) => String(c.id) === categoryId)?.slug
@@ -108,6 +113,9 @@ const emptyPromoDraft = {
   scrimOpacity: null as number | null,
   categoryId: '',
   imageUrlMobile: null as string | null,
+  imageFocusMobile: null as { x: number; y: number } | null,
+  imageZoomMobile: null as number | null,
+  scrimOpacityMobile: null as number | null,
 }
 
 /** Mirrors the page's real shape (two "Orden de..." cards, each a list of
@@ -308,13 +316,15 @@ export default function Banners() {
   const [bannerEditorImageZoom, setBannerEditorImageZoom] = useState<number | null>(null)
   const [bannerEditorScrimOpacity, setBannerEditorScrimOpacity] = useState<number | null>(null)
   const [bannerEditorImageUrlMobile, setBannerEditorImageUrlMobile] = useState<string | null>(null)
+  const [bannerEditorImageFocusMobile, setBannerEditorImageFocusMobile] = useState<{ x: number; y: number } | null>(null)
+  const [bannerEditorImageZoomMobile, setBannerEditorImageZoomMobile] = useState<number | null>(null)
+  const [bannerEditorScrimOpacityMobile, setBannerEditorScrimOpacityMobile] = useState<number | null>(null)
   // Title/subtitle only ever had an input in the CREATE draft forms
   // (heroDraft/promoDraft below) — once a banner existed, this inline
   // editor had no field for them at all, so they were stuck at whatever was
   // typed at creation. Tracked here the same way as the other editable
   // fields above, so "Guardar banner" can actually update them too.
   const [bannerEditorTitle, setBannerEditorTitle] = useState('')
-  const [bannerEditorSubtitle, setBannerEditorSubtitle] = useState('')
   const [savingBanner, setSavingBanner] = useState(false)
   const [bannerError, setBannerError] = useState<string | null>(null)
 
@@ -541,8 +551,14 @@ export default function Banners() {
     setBannerEditorImageZoom(b.image_zoom)
     setBannerEditorScrimOpacity(b.scrim_opacity)
     setBannerEditorImageUrlMobile(b.image_url_mobile)
+    setBannerEditorImageFocusMobile(
+      b.image_focus_x_mobile != null && b.image_focus_y_mobile != null
+        ? { x: b.image_focus_x_mobile, y: b.image_focus_y_mobile }
+        : null
+    )
+    setBannerEditorImageZoomMobile(b.image_zoom_mobile)
+    setBannerEditorScrimOpacityMobile(b.scrim_opacity_mobile)
     setBannerEditorTitle(b.title ?? '')
-    setBannerEditorSubtitle(b.subtitle ?? '')
     setBannerError(null)
     setBannerEditorElements(
       b.layout_json && b.layout_json.length > 0
@@ -575,8 +591,11 @@ export default function Banners() {
         imageZoom: bannerEditorImageZoom,
         scrimOpacity: bannerEditorScrimOpacity,
         imageUrlMobile: bannerEditorImageUrlMobile,
+        imageFocusXMobile: bannerEditorImageFocusMobile?.x ?? null,
+        imageFocusYMobile: bannerEditorImageFocusMobile?.y ?? null,
+        imageZoomMobile: bannerEditorImageZoomMobile,
+        scrimOpacityMobile: bannerEditorScrimOpacityMobile,
         title: bannerEditorTitle || null,
-        subtitle: bannerEditorSubtitle || null,
       })
       setBanners((prev) => prev.map((b) => (b.id === updated.id ? updated : b)))
       closeBannerEditorFor()
@@ -637,9 +656,13 @@ export default function Banners() {
           ? categoryCtaLink(categories, heroDraft.categoryId)
           : heroDraft.collectionId === PACKAGES_LINK_SENTINEL
             ? '/?paquetes=1'
-            : null,
+            : heroDraft.collectionId === COTIZADOR_LINK_SENTINEL
+              ? '/cotizador'
+              : null,
         collectionId:
-          heroDraft.categoryId || heroDraft.collectionId === PACKAGES_LINK_SENTINEL
+          heroDraft.categoryId ||
+          heroDraft.collectionId === PACKAGES_LINK_SENTINEL ||
+          heroDraft.collectionId === COTIZADOR_LINK_SENTINEL
             ? null
             : heroDraft.collectionId
               ? Number(heroDraft.collectionId)
@@ -652,6 +675,10 @@ export default function Banners() {
         imageZoom: heroDraft.imageZoom,
         scrimOpacity: heroDraft.scrimOpacity,
         imageUrlMobile: heroDraft.imageUrlMobile,
+        imageFocusXMobile: heroDraft.imageFocusMobile?.x ?? null,
+        imageFocusYMobile: heroDraft.imageFocusMobile?.y ?? null,
+        imageZoomMobile: heroDraft.imageZoomMobile,
+        scrimOpacityMobile: heroDraft.scrimOpacityMobile,
       })
       setBanners((prev) => [...prev, created])
       setOrderMap((prev) => ({ ...prev, home_hero: [...(prev.home_hero ?? []), created.id] }))
@@ -721,9 +748,13 @@ export default function Banners() {
           ? categoryCtaLink(categories, promoDraft.categoryId)
           : promoDraft.collectionId === PACKAGES_LINK_SENTINEL
             ? '/?paquetes=1'
-            : null,
+            : promoDraft.collectionId === COTIZADOR_LINK_SENTINEL
+              ? '/cotizador'
+              : null,
         collectionId:
-          promoDraft.categoryId || promoDraft.collectionId === PACKAGES_LINK_SENTINEL
+          promoDraft.categoryId ||
+          promoDraft.collectionId === PACKAGES_LINK_SENTINEL ||
+          promoDraft.collectionId === COTIZADOR_LINK_SENTINEL
             ? null
             : promoDraft.collectionId
               ? Number(promoDraft.collectionId)
@@ -736,6 +767,10 @@ export default function Banners() {
         imageZoom: promoDraft.imageZoom,
         scrimOpacity: promoDraft.scrimOpacity,
         imageUrlMobile: promoDraft.imageUrlMobile,
+        imageFocusXMobile: promoDraft.imageFocusMobile?.x ?? null,
+        imageFocusYMobile: promoDraft.imageFocusMobile?.y ?? null,
+        imageZoomMobile: promoDraft.imageZoomMobile,
+        scrimOpacityMobile: promoDraft.scrimOpacityMobile,
       })
       setBanners((prev) => [...prev, created])
       setOrderMap((prev) => ({ ...prev, [groupKey]: [...(prev[groupKey] ?? []), created.id] }))
@@ -827,11 +862,15 @@ export default function Banners() {
               onScrimOpacityChange={setBannerEditorScrimOpacity}
               imageUrlMobile={bannerEditorImageUrlMobile}
               onImageUrlMobileChange={setBannerEditorImageUrlMobile}
+              imageFocusMobile={bannerEditorImageFocusMobile}
+              onImageFocusMobileChange={setBannerEditorImageFocusMobile}
+              imageZoomMobile={bannerEditorImageZoomMobile}
+              onImageZoomMobileChange={setBannerEditorImageZoomMobile}
+              scrimOpacityMobile={bannerEditorScrimOpacityMobile}
+              onScrimOpacityMobileChange={setBannerEditorScrimOpacityMobile}
               deviceRatios={options?.deviceRatios}
               title={bannerEditorTitle}
               onTitleChange={setBannerEditorTitle}
-              subtitle={bannerEditorSubtitle}
-              onSubtitleChange={setBannerEditorSubtitle}
             />
             {bannerError && <p className="form-error">{bannerError}</p>}
           </BannerEditorFullscreen>
@@ -1027,6 +1066,7 @@ export default function Banners() {
                     >
                       <option value="">Catálogo general</option>
                       <option value={PACKAGES_LINK_SENTINEL}>Página de Paquetes</option>
+                      <option value={COTIZADOR_LINK_SENTINEL}>El Cotizador</option>
                       {collections.length > 0 && (
                         <optgroup label="Colecciones / paquetes">
                           {collections.map((c) => (
@@ -1076,6 +1116,12 @@ export default function Banners() {
                           onScrimOpacityChange={(opacity) => setHeroDraft((d) => ({ ...d, scrimOpacity: opacity }))}
                           imageUrlMobile={heroDraft.imageUrlMobile}
                           onImageUrlMobileChange={(url) => setHeroDraft((d) => ({ ...d, imageUrlMobile: url }))}
+                          imageFocusMobile={heroDraft.imageFocusMobile}
+                          onImageFocusMobileChange={(focus) => setHeroDraft((d) => ({ ...d, imageFocusMobile: focus }))}
+                          imageZoomMobile={heroDraft.imageZoomMobile}
+                          onImageZoomMobileChange={(zoom) => setHeroDraft((d) => ({ ...d, imageZoomMobile: zoom }))}
+                          scrimOpacityMobile={heroDraft.scrimOpacityMobile}
+                          onScrimOpacityMobileChange={(opacity) => setHeroDraft((d) => ({ ...d, scrimOpacityMobile: opacity }))}
                         />
                       </BannerEditorFullscreen>
                     )}
@@ -1289,6 +1335,7 @@ export default function Banners() {
                     >
                       <option value="">Catálogo general</option>
                       <option value={PACKAGES_LINK_SENTINEL}>Página de Paquetes</option>
+                      <option value={COTIZADOR_LINK_SENTINEL}>El Cotizador</option>
                       {collections.length > 0 && (
                         <optgroup label="Colecciones / paquetes">
                           {collections.map((c) => (
@@ -1338,6 +1385,12 @@ export default function Banners() {
                           onScrimOpacityChange={(opacity) => setPromoDraft((d) => ({ ...d, scrimOpacity: opacity }))}
                           imageUrlMobile={promoDraft.imageUrlMobile}
                           onImageUrlMobileChange={(url) => setPromoDraft((d) => ({ ...d, imageUrlMobile: url }))}
+                          imageFocusMobile={promoDraft.imageFocusMobile}
+                          onImageFocusMobileChange={(focus) => setPromoDraft((d) => ({ ...d, imageFocusMobile: focus }))}
+                          imageZoomMobile={promoDraft.imageZoomMobile}
+                          onImageZoomMobileChange={(zoom) => setPromoDraft((d) => ({ ...d, imageZoomMobile: zoom }))}
+                          scrimOpacityMobile={promoDraft.scrimOpacityMobile}
+                          onScrimOpacityMobileChange={(opacity) => setPromoDraft((d) => ({ ...d, scrimOpacityMobile: opacity }))}
                           deviceRatios={PROMO_DEVICE_RATIOS}
                         />
                       </BannerEditorFullscreen>

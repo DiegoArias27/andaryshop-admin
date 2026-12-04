@@ -382,6 +382,7 @@ export default function GalleryManager({ productId, productName, images, colors,
             onClick={closeViewer}
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
+            data-no-pull-refresh
           >
             <button
               type="button"

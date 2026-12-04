@@ -423,7 +423,7 @@ export interface BannerElement {
    * (default) scrolls to the general catalog, 'collection' scrolls to
    * collectionSlug's own section, 'category' navigates to that category's
    * filtered catalog view, 'url' goes to an arbitrary link. */
-  linkType?: 'catalog' | 'collection' | 'category' | 'packages' | 'url'
+  linkType?: 'catalog' | 'collection' | 'category' | 'packages' | 'cotizador' | 'url'
   collectionSlug?: string | null
   categorySlug?: string | null
   url?: string | null
@@ -515,9 +515,15 @@ export interface Banner {
    * the admin upload a differently cropped/composed shot just for mobile
    * instead of the same one being forced to fit (or shrunk small via
    * image_zoom) there. NULL falls back to image_url, same as before this
-   * existed. Reuses image_focus_x/y and image_zoom (its own position/size
-   * within its own box), not doubled per image. */
+   * existed. */
   image_url_mobile: string | null
+  /** Per-mobile overrides of image_focus_x/y, image_zoom and scrim_opacity
+   * above — NULL in each falls back to that same shared value, same as
+   * image_url_mobile falls back to image_url. */
+  image_focus_x_mobile: number | null
+  image_focus_y_mobile: number | null
+  image_zoom_mobile: number | null
+  scrim_opacity_mobile: number | null
 }
 
 export interface BannerInput {
@@ -539,6 +545,10 @@ export interface BannerInput {
   imageZoom?: number | null
   scrimOpacity?: number | null
   imageUrlMobile?: string | null
+  imageFocusXMobile?: number | null
+  imageFocusYMobile?: number | null
+  imageZoomMobile?: number | null
+  scrimOpacityMobile?: number | null
 }
 
 /** One slot in a page's own curated section order — 'home' mixes home_promo

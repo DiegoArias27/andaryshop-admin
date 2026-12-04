@@ -25,7 +25,7 @@ export default function BannerEditorFullscreen({
   children: ReactNode
 }) {
   return (
-    <div className="banner-fullscreen-editor">
+    <div className="banner-fullscreen-editor" data-no-pull-refresh>
       <div className="banner-fullscreen-editor__header">
         <button type="button" className="icon-btn icon-btn--ghost" onClick={onClose} aria-label="Cerrar">
           <CloseIcon width={18} height={18} />

@@ -57,6 +57,51 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Custom pull-to-refresh indicator — see components/PullToRefresh.tsx for
+   why this exists instead of the native gesture. Height is driven inline
+   per the current pull distance; this just styles its contents. */
+.pull-to-refresh {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  overflow: hidden;
+  background: var(--white);
+  border-bottom: 1px solid rgba(13, 13, 13, 0.08);
+  transition: height 0.15s ease-out;
+  pointer-events: none;
+}
+
+.pull-to-refresh__spinner {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(13, 13, 13, 0.15);
+  border-top-color: var(--red);
+}
+
+.pull-to-refresh__spinner--spin {
+  animation: pull-to-refresh-spin 0.7s linear infinite;
+}
+
+@keyframes pull-to-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.pull-to-refresh__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gray-600);
+}
+
 h1,
 h2 {
   font-family: var(--font-heading);
@@ -4590,6 +4635,11 @@ img {
   margin-bottom: 10px;
 }
 
+.banner-editor__device-tabs--pinned {
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
 .banner-editor__device-tabs-sep {
   width: 1px;
   height: 20px;
@@ -4963,6 +5013,38 @@ img {
   border-color: var(--black);
   color: var(--black);
   background: var(--gray-50);
+}
+
+/* Canva-style "text styles" swatch row — each button previews its own
+   preset (font/color/shadow/background), so picking one is a visual choice
+   instead of reading labels. Dark backdrop by default since these presets
+   are designed to sit over a banner photo, not over the admin's own light
+   UI — a preset with no background/glass would otherwise show white text
+   on white and look blank. */
+.banner-editor__text-style-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  margin-bottom: 10px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.banner-editor__text-style-swatch {
+  flex: 0 0 auto;
+  min-width: 56px;
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--gray-200);
+  background: #2b2a28;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.banner-editor__text-style-swatch:hover {
+  border-color: var(--gray-400);
 }
 
 .banner-editor__toolbar-btn {

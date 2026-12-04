@@ -152,7 +152,7 @@ export default function ImageCropModal({ imageUrl, onCancel, onSave }: ImageCrop
   const handles: DragMode[] = ['nw', 'ne', 'sw', 'se']
 
   return createPortal(
-    <div className="crop-modal-overlay">
+    <div className="crop-modal-overlay" data-no-pull-refresh>
       <div className="crop-modal">
         <div className="crop-modal__header">
           <h2>Recortar imagen</h2>

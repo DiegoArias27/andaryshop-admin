@@ -22,7 +22,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     <ConfirmContext.Provider value={{ confirm }}>
       {children}
       {options && (
-        <div className="confirm-overlay" onClick={() => handleClose(false)}>
+        <div className="confirm-overlay" onClick={() => handleClose(false)} data-no-pull-refresh>
           <div className="confirm-modal" onClick={(e) => e.stopPropagation()} role="alertdialog" aria-modal="true">
             <h3>{options.title}</h3>
             {options.message && <p>{options.message}</p>}

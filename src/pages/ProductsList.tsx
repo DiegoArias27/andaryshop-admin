@@ -712,7 +712,7 @@ export default function ProductsList() {
       </button>
 
       {filtersOpen && (
-        <div className="filters-panel-overlay" onClick={() => setFiltersOpen(false)}>
+        <div className="filters-panel-overlay" onClick={() => setFiltersOpen(false)} data-no-pull-refresh>
           <div className="filters-panel" onClick={(e) => e.stopPropagation()}>
             <div className="filters-panel__header">
               <h2>Filtros</h2>

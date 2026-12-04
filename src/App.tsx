@@ -7,6 +7,7 @@ import { PosSessionProvider } from './context/PosSessionContext'
 import { UploadQueueProvider } from './context/UploadQueueContext'
 import { useAuth } from './hooks/useAuth'
 import AdminLayout from './components/layout/AdminLayout'
+import PullToRefresh from './components/PullToRefresh'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import ProductsList from './pages/ProductsList'
@@ -54,7 +55,9 @@ function ProductEditorRoute() {
 
 function AppRoutes() {
   return (
-    <Routes>
+    <>
+      <PullToRefresh />
+      <Routes>
       <Route path="/login" element={<Login />} />
       <Route
         element={
@@ -83,7 +86,8 @@ function AppRoutes() {
         <Route path="/notificaciones" element={<NotificationsHistory />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Route>
-    </Routes>
+      </Routes>
+    </>
   )
 }
 

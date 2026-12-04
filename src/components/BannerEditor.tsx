@@ -46,6 +46,98 @@ const FONT_OPTIONS = [
   { value: "'Courier New', monospace", label: 'Courier New' },
 ]
 
+/** Canva-style "text styles" — a one-click bundle of font+color+shadow+
+ * background/border, applied to whichever element is selected without
+ * touching its position/size (unlike the full-banner "Plantillas" above,
+ * which also repositions badge/title/subtitle/button as a set). Each
+ * preset's own swatch previews itself using these exact values. */
+interface TextStylePreset {
+  name: string
+  fontFamily: string
+  fontWeight: 'normal' | 'bold'
+  color: string
+  textShadow: number
+  backgroundColor?: string | null
+  borderColor?: string | null
+  glass?: boolean
+}
+
+const TEXT_STYLE_PRESETS: TextStylePreset[] = [
+  {
+    name: 'Blanco',
+    fontFamily: "'Inter', system-ui, sans-serif",
+    fontWeight: 'bold',
+    color: '#ffffff',
+    textShadow: 3,
+    backgroundColor: null,
+    borderColor: null,
+  },
+  {
+    name: 'Negro sólido',
+    fontFamily: "'Inter', system-ui, sans-serif",
+    fontWeight: 'bold',
+    color: '#0d0d0d',
+    textShadow: 0,
+    backgroundColor: null,
+    borderColor: null,
+  },
+  {
+    name: 'Elegante',
+    fontFamily: "'Playfair Display', Georgia, serif",
+    fontWeight: 'normal',
+    color: '#ffffff',
+    textShadow: 2,
+    backgroundColor: null,
+    borderColor: null,
+  },
+  {
+    name: 'Impacto',
+    fontFamily: "'Anton', sans-serif",
+    fontWeight: 'normal',
+    color: '#ffffff',
+    textShadow: 4,
+    backgroundColor: null,
+    borderColor: null,
+  },
+  {
+    name: 'Resaltado blanco',
+    fontFamily: "'Inter', system-ui, sans-serif",
+    fontWeight: 'bold',
+    color: '#0d0d0d',
+    textShadow: 0,
+    backgroundColor: '#ffffff',
+    borderColor: null,
+  },
+  {
+    name: 'Resaltado negro',
+    fontFamily: "'Inter', system-ui, sans-serif",
+    fontWeight: 'bold',
+    color: '#ffffff',
+    textShadow: 0,
+    backgroundColor: '#0d0d0d',
+    borderColor: null,
+  },
+  {
+    name: 'Contorno',
+    fontFamily: "'Inter', system-ui, sans-serif",
+    fontWeight: 'bold',
+    color: '#ffffff',
+    textShadow: 0,
+    backgroundColor: null,
+    borderColor: '#ffffff',
+  },
+  {
+    name: 'Vidrio',
+    fontFamily: "'Inter', system-ui, sans-serif",
+    fontWeight: 'bold',
+    color: '#ffffff',
+    textShadow: 0,
+    backgroundColor: '#ffffff',
+    borderColor: null,
+    glass: true,
+  },
+]
+
 /** The banner's real shape on the storefront is NOT a fixed aspect ratio —
  * frontend/src/index.css's .hero-banner sizes itself off viewport height, so
  * the same xPct/yPct can land differently on different screens. A custom
@@ -82,6 +174,11 @@ export const PROMO_DEVICE_RATIOS: Record<BannerDevice, { label: string; ratio: s
   desktop: { label: 'Escritorio', ratio: '4.5 / 1' },
 }
 const DEVICE_ORDER: BannerDevice[] = ['desktop', 'tablet', 'mobile']
+
+// Pinch-zoom on the editor's own canvas (navigation only — never saved,
+// doesn't affect the live banner) — was capped at 3 (300%), too tight for
+// positioning something precisely. 8 (800%) lets it get in much closer.
+const MAX_CANVAS_ZOOM = 8
 
 /** Target width (px) to base the recommended photo size on, per device —
  * high enough to stay sharp at that breakpoint's own real-world size
@@ -667,11 +764,15 @@ export default function BannerEditor({
   onScrimOpacityChange,
   imageUrlMobile,
   onImageUrlMobileChange,
+  imageFocusMobile,
+  onImageFocusMobileChange,
+  imageZoomMobile,
+  onImageZoomMobileChange,
+  scrimOpacityMobile,
+  onScrimOpacityMobileChange,
   deviceRatios,
   title,
   onTitleChange,
-  subtitle,
-  onSubtitleChange,
 }: {
   imageUrl: string
   elements: BannerElement[]
@@ -717,21 +818,33 @@ export default function BannerEditor({
   imageUrlMobile?: string | null
   /** When given, shows an "Imagen para móvil" upload slot. */
   onImageUrlMobileChange?: (url: string | null) => void
+  /** Per-mobile overrides of imageFocus/imageZoom/scrimOpacity — null (the
+   * default) inherits whatever the shared desktop value currently is, same
+   * idea as imageUrlMobile falling back to imageUrl. Setting any of these
+   * (e.g. dragging a slider while the "Móvil" tab is open) breaks that
+   * inheritance for that one property only. */
+  imageFocusMobile?: { x: number; y: number } | null
+  onImageFocusMobileChange?: (focus: { x: number; y: number } | null) => void
+  imageZoomMobile?: number | null
+  onImageZoomMobileChange?: (zoom: number | null) => void
+  scrimOpacityMobile?: number | null
+  onScrimOpacityMobileChange?: (opacity: number | null) => void
   /** Overrides the per-device aspect ratio the canvas previews — defaults to
    * the hero's own shape. Pass COLLECTION_DEVICE_RATIOS for a collection's
    * banner, which is shaped differently on the storefront. */
   deviceRatios?: Record<BannerDevice, { label: string; ratio: string }>
-  /** Only passed when this banner has its own title/subtitle to manage
-   * (editing an existing banner row) — the hero/promo/collection "draft"
-   * callers manage those fields themselves outside this component, so they
-   * simply don't pass these and the fields don't render in the Ajustes
-   * sheet. Lives here (not where the fields used to sit, above the editor)
-   * so it moves along with the rest of the editor's now-collapsed-by-default
-   * chrome into the bottom sheet system instead of always taking up space. */
+  /** Only passed when this banner has its own name to manage (editing an
+   * existing banner row) — the hero/promo/collection "draft" callers manage
+   * that field themselves outside this component, so they simply don't pass
+   * it and the field doesn't render in the Ajustes sheet. Lives here (not
+   * where it used to sit, above the editor) so it moves along with the rest
+   * of the editor's now-collapsed-by-default chrome into the bottom sheet
+   * system instead of always taking up space. Purely an admin-facing label
+   * for the list (see the Ajustes sheet's own hint) — never shown on the
+   * storefront once this banner has its own layout (which it always does by
+   * the time this prop is even passed — see Banners.tsx). */
   title?: string
   onTitleChange?: (title: string) => void
-  subtitle?: string
-  onSubtitleChange?: (subtitle: string) => void
 }) {
   const resolvedDeviceRatios = deviceRatios ?? DEFAULT_DEVICE_RATIOS
   const [savedTemplates, setSavedTemplates] = useState<BannerTemplateRecord[]>([])
@@ -873,26 +986,26 @@ export default function BannerEditor({
   // The single source of truth for "how far can pan go" on each axis —
   // re-checks against the ACTUAL rendered sizes (not an estimate) after
   // every zoom change AND every pan update. The banner starts centered
-  // (pan = {0,0}, see canvas-wrap's own left/top: 50% anchor), clamped to
-  // half of how much BIGGER than its own normal (zoom === 1) size it's
-  // currently rendered at — not to how much it overflows the frame. The
-  // frame (canvas-area) deliberately fills the whole screen's worth of
-  // vertical space (so an unzoomed, short/wide banner still shows nice and
-  // big — see canvas-area's own flex: 1), which is usually much taller
-  // than even a noticeably zoomed-in banner, so clamping against the frame
-  // left close to no room to pan vertically until zoomed in a lot — this
-  // way any zoom at all immediately unlocks a proportional amount of pan
-  // on BOTH axes, which is what panning while zoomed should feel like.
-  // wrapRect's CURRENT size already reflects canvasZoom, so dividing it out
-  // gives that same box's size back at 1x, with no separate measurement
-  // needed.
+  // (pan = {0,0}, see canvas-wrap's own left/top: 50% anchor). A flat
+  // fraction of the CURRENT (zoomed) size, not the old "only pan enough to
+  // never show empty space past the image edge" clamp (1 - 1/zoom) — that
+  // one only opened up near the top of the zoom range, which felt locked
+  // down right after zooming in even a little. PAN_CAP_FRACTION expressed
+  // as a fraction of the zoomed size is equivalent to the same fraction of
+  // the ORIGINAL (zoom===1) image at every zoom level — "a bit more than
+  // half the banner image" throughout the whole range, same as it was
+  // meant to feel once fully zoomed in before, now from the start. Only
+  // engages once actually zoomed in (canvasZoom > 1) — nothing to navigate
+  // to yet at fit-to-width. wrapRect's CURRENT size already reflects
+  // canvasZoom, so dividing it out gives that same box's size back at 1x,
+  // with no separate measurement needed.
+  const PAN_CAP_FRACTION = 1.1
   useLayoutEffect(() => {
     const wrap = canvasWrapRef.current
     if (!wrap) return
     const wrapRect = wrap.getBoundingClientRect()
-    const grown = Math.max(0, 1 - 1 / canvasZoom)
-    const maxPanX = (wrapRect.width * grown) / 2
-    const maxPanY = (wrapRect.height * grown) / 2
+    const maxPanX = canvasZoom > 1 ? (wrapRect.width * PAN_CAP_FRACTION) / 2 : 0
+    const maxPanY = canvasZoom > 1 ? (wrapRect.height * PAN_CAP_FRACTION) / 2 : 0
     setPan((p) => {
       const x = Math.min(maxPanX, Math.max(-maxPanX, p.x))
       const y = Math.min(maxPanY, Math.max(-maxPanY, p.y))
@@ -948,7 +1061,7 @@ export default function BannerEditor({
         // handlers below, so this can't fight dragging an element.
         e.preventDefault()
         const scale = dist(e.touches) / pinchStartDist
-        setCanvasZoom(Math.min(3, Math.max(1, pinchStartZoom * scale)))
+        setCanvasZoom(Math.min(MAX_CANVAS_ZOOM, Math.max(1, pinchStartZoom * scale)))
         const m = mid(e.touches)
         if (lastMid) {
           const dx = m.x - lastMid.x
@@ -1022,12 +1135,6 @@ export default function BannerEditor({
     // panned or zoomed.
   }, [selectedId, device, elements, pan, canvasZoom])
 
-  // Drives the "Desvincular"/"Vincular todos" buttons' own active state and
-  // the persistent status line below them — otherwise the only feedback
-  // that unlinking actually did something was the per-element toggle icon,
-  // invisible unless that exact element happened to be selected.
-  const unlinkedCount = elements.filter((el) => el.linked === false).length
-
   function updateElement(id: string, changes: Partial<BannerElement>) {
     onChange(elements.map((el) => (el.id === id ? { ...el, ...changes } : el)))
   }
@@ -1059,20 +1166,6 @@ export default function BannerEditor({
         return { ...el, linked: true, layouts: sameLayouts(resolveDeviceLayout(el, device)) }
       })
     )
-  }
-
-  /** Unlinks every element at once (from whichever device tab is active),
-   * so each can then be moved/resized per device without doing it one
-   * element at a time. Current values are already identical across devices
-   * while linked, so this is a pure mode switch — nothing moves yet. */
-  function unlinkAll() {
-    onChange(elements.map((el) => ({ ...el, linked: false })))
-  }
-
-  /** The inverse — re-syncs every element back to a single shared layout,
-   * taken from whichever device tab is active right now. */
-  function linkAll() {
-    onChange(elements.map((el) => ({ ...el, linked: true, layouts: sameLayouts(resolveDeviceLayout(el, device)) })))
   }
 
   function removeElement(id: string) {
@@ -1371,6 +1464,35 @@ export default function BannerEditor({
   // today's exact behavior.
   const effectivePreviewWidth = fitPreviewWidth * canvasZoom
 
+  // Position/zoom/scrim for whichever device tab is active — the "Móvil"
+  // tab reads/writes its own override (inheriting the shared desktop value
+  // for display until the admin actually changes something on that tab),
+  // every other tab reads/writes the shared value directly, same as before
+  // per-device overrides existed.
+  const onMobileTab = device === 'mobile'
+  const focusForDevice = onMobileTab && onImageFocusMobileChange ? imageFocusMobile ?? imageFocus : imageFocus
+  const zoomForDevice = onMobileTab && onImageZoomMobileChange ? imageZoomMobile ?? imageZoom : imageZoom
+  const scrimForDevice = onMobileTab && onScrimOpacityMobileChange ? scrimOpacityMobile ?? scrimOpacity : scrimOpacity
+  function handleFocusChange(next: { x: number; y: number }) {
+    if (onMobileTab && onImageFocusMobileChange) onImageFocusMobileChange(next)
+    else onImageFocusChange?.(next)
+  }
+  function handleZoomChange(next: number | null) {
+    if (onMobileTab && onImageZoomMobileChange) onImageZoomMobileChange(next)
+    else onImageZoomChange?.(next)
+  }
+  function handleScrimChange(next: number | null) {
+    if (onMobileTab && onScrimOpacityMobileChange) onScrimOpacityMobileChange(next)
+    else onScrimOpacityChange?.(next)
+  }
+  const hasMobileOverride =
+    onMobileTab && (imageFocusMobile != null || imageZoomMobile != null || scrimOpacityMobile != null)
+  function resetMobileOverride() {
+    onImageFocusMobileChange?.(null)
+    onImageZoomMobileChange?.(null)
+    onScrimOpacityMobileChange?.(null)
+  }
+
   return (
     <div className="banner-editor">
       {activeSheet === 'plantillas' && (
@@ -1445,74 +1567,22 @@ export default function BannerEditor({
         </BannerEditorSheet>
       )}
 
-      {activeSheet === 'ajustes' && (
+      {activeSheet === 'ajustes' && onTitleChange && (
         <BannerEditorSheet title="Ajustes" onClose={() => setActiveSheet(null)}>
-          {onTitleChange && (
-            <>
-              <div className="form-grid" style={{ marginBottom: 12 }}>
-                <label className="form-field">
-                  Título
-                  <input value={title ?? ''} onChange={(e) => onTitleChange(e.target.value)} placeholder="Ej. Urban Elegance" />
-                </label>
-                <label className="form-field">
-                  Subtítulo
-                  <input
-                    value={subtitle ?? ''}
-                    onChange={(e) => onSubtitleChange?.(e.target.value)}
-                    placeholder="Descripción breve"
-                  />
-                </label>
-              </div>
-              <p className="page-block__hint" style={{ marginTop: -6 }}>
-                Esto es lo que identifica al banner aquí en la lista — si el banner tiene un diseño personalizado,
-                edita el texto que se ve en la foto haciendo doble clic sobre él directamente en el lienzo.
-              </p>
-            </>
-          )}
-          <div className="banner-editor__device-tabs">
-            {DEVICE_ORDER.map((d) => (
-              <button
-                key={d}
-                type="button"
-                className={`banner-editor__device-tab ${device === d ? 'banner-editor__device-tab--active' : ''}`}
-                onClick={() => setDevice(d)}
-              >
-                {resolvedDeviceRatios[d].label}
-              </button>
-            ))}
-            <span className="banner-editor__device-tabs-sep" />
-            <button
-              type="button"
-              className={`btn btn--ghost btn--sm ${unlinkedCount > 0 ? 'banner-editor__toolbar-btn--active' : ''}`}
-              onClick={unlinkAll}
-              title="Desvincula todos los elementos de una vez, para mover/redimensionar cada dispositivo por separado"
-            >
-              <UnlinkIcon width={14} height={14} /> Desvincular {resolvedDeviceRatios[device].label} de todos
-            </button>
-            <button
-              type="button"
-              className="btn btn--ghost btn--sm"
-              onClick={linkAll}
-              title={`Vuelve a usar la misma posición y tamaño de ${resolvedDeviceRatios[device].label} en los tres dispositivos, para todos los elementos`}
-            >
-              <LinkIcon width={14} height={14} /> Vincular todos
-            </button>
-            {unlinkedCount > 0 && (
-              <span className="banner-editor__unlink-status">
-                <UnlinkIcon width={13} height={13} />
-                {unlinkedCount === elements.length
-                  ? 'Todo desvinculado'
-                  : `${unlinkedCount} de ${elements.length} desvinculados`}{' '}
-                — cada dispositivo se edita por separado
-              </span>
-            )}
-          </div>
+          <label className="form-field" style={{ marginBottom: 12 }}>
+            Nombre
+            <input value={title ?? ''} onChange={(e) => onTitleChange(e.target.value)} placeholder="Ej. Urban Elegance" />
+          </label>
+          <p className="page-block__hint" style={{ marginTop: -6 }}>
+            Esto es solo para identificar al banner aquí en la lista — no se ve en el sitio. Para editar el texto que
+            sí se ve, haz doble clic sobre él directamente en el lienzo.
+          </p>
         </BannerEditorSheet>
       )}
 
       {activeSheet === 'fondo' && (
         <BannerEditorSheet title="Fondo" onClose={() => setActiveSheet(null)}>
-          {onImageChange && (
+          {!onMobileTab && onImageChange && (
             <div className="banner-editor__device-tabs">
               <ImageUploader variant="inline" label="Cambiar imagen" sizeHint={imageSizeHint(deviceRatios, device)} onUploaded={onImageChange} />
               <button type="button" className="btn btn--ghost btn--sm" onClick={() => setCropping(true)}>
@@ -1521,24 +1591,36 @@ export default function BannerEditor({
             </div>
           )}
 
-          {onImageUrlMobileChange && device === 'mobile' && (
+          {onMobileTab && onImageUrlMobileChange && (
             <div className="banner-editor__device-tabs">
-              <span
-                className="banner-editor__templates-label"
-                title="Una sola foto no siempre se ve bien tanto en un banner ancho de escritorio como en uno angosto de móvil — sube aquí una versión recortada específicamente para móvil (opcional). Si no subes nada, se usa la misma foto de arriba."
-              >
-                Imagen para móvil (opcional):
-              </span>
-              <ImageUploader
-                variant="inline"
-                label={imageUrlMobile ? 'Cambiar' : '+ Subir para móvil'}
-                sizeHint={imageSizeHint(deviceRatios, 'mobile')}
-                onUploaded={onImageUrlMobileChange}
-              />
-              {imageUrlMobile && (
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => onImageUrlMobileChange(null)}>
-                  Quitar (usar la de escritorio)
-                </button>
+              {imageUrlMobile ? (
+                <>
+                  <span className="banner-editor__templates-label">Imagen propia de móvil:</span>
+                  <ImageUploader
+                    variant="inline"
+                    label="Cambiar"
+                    sizeHint={imageSizeHint(deviceRatios, 'mobile')}
+                    onUploaded={onImageUrlMobileChange}
+                  />
+                  <button type="button" className="btn btn--ghost btn--sm" onClick={() => onImageUrlMobileChange(null)}>
+                    Quitar (usar la de escritorio)
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span
+                    className="banner-editor__templates-label"
+                    title="Una sola foto no siempre se ve bien tanto en un banner ancho de escritorio como en uno angosto de móvil — sube aquí una versión recortada específicamente para móvil (opcional). Si no subes nada, se usa la misma foto de escritorio."
+                  >
+                    Usando la misma imagen que escritorio.
+                  </span>
+                  <ImageUploader
+                    variant="inline"
+                    label="+ Subir una diferente para móvil"
+                    sizeHint={imageSizeHint(deviceRatios, 'mobile')}
+                    onUploaded={onImageUrlMobileChange}
+                  />
+                </>
               )}
             </div>
           )}
@@ -1546,7 +1628,7 @@ export default function BannerEditor({
           {onImageFocusChange && (
             <div className="banner-editor__device-tabs">
               <span className="banner-editor__templates-label">
-                <MoveIcon width={16} height={16} /> Posición de la imagen:
+                <MoveIcon width={16} height={16} /> Posición de la imagen{onMobileTab ? ' (móvil)' : ''}:
               </span>
               <label className="banner-editor__toolbar-num" title="Horizontal">
                 H
@@ -1554,8 +1636,8 @@ export default function BannerEditor({
                   type="range"
                   min="0"
                   max="100"
-                  value={imageFocus?.x ?? 50}
-                  onChange={(e) => onImageFocusChange({ x: Number(e.target.value), y: imageFocus?.y ?? 50 })}
+                  value={focusForDevice?.x ?? 50}
+                  onChange={(e) => handleFocusChange({ x: Number(e.target.value), y: focusForDevice?.y ?? 50 })}
                 />
               </label>
               <label className="banner-editor__toolbar-num" title="Vertical">
@@ -1564,12 +1646,12 @@ export default function BannerEditor({
                   type="range"
                   min="0"
                   max="100"
-                  value={imageFocus?.y ?? 50}
-                  onChange={(e) => onImageFocusChange({ x: imageFocus?.x ?? 50, y: Number(e.target.value) })}
+                  value={focusForDevice?.y ?? 50}
+                  onChange={(e) => handleFocusChange({ x: focusForDevice?.x ?? 50, y: Number(e.target.value) })}
                 />
               </label>
-              {(imageFocus?.x !== 50 || imageFocus?.y !== 50) && (
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => onImageFocusChange({ x: 50, y: 50 })}>
+              {(focusForDevice?.x !== 50 || focusForDevice?.y !== 50) && (
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => handleFocusChange({ x: 50, y: 50 })}>
                   Centrar
                 </button>
               )}
@@ -1581,20 +1663,20 @@ export default function BannerEditor({
                       type="range"
                       min="30"
                       max="150"
-                      value={imageZoom && imageZoom > 0 ? imageZoom : 100}
-                      onChange={(e) => onImageZoomChange(Number(e.target.value))}
+                      value={zoomForDevice && zoomForDevice > 0 ? zoomForDevice : 100}
+                      onChange={(e) => handleZoomChange(Number(e.target.value))}
                     />
                   </label>
                   <button
                     type="button"
                     title="Ajusta la foto para que se vea COMPLETA sin recortar, en cualquier tamaño de pantalla — deja franjas del fondo a los lados o arriba/abajo donde no alcanza a llenar el cuadro. Recomendado si la foto tiene texto o precios que no deben cortarse (ej. un flyer)."
-                    className={`btn btn--ghost btn--sm ${imageZoom === 0 ? 'banner-editor__toolbar-btn--active' : ''}`}
-                    onClick={() => onImageZoomChange(imageZoom === 0 ? null : 0)}
+                    className={`btn btn--ghost btn--sm ${zoomForDevice === 0 ? 'banner-editor__toolbar-btn--active' : ''}`}
+                    onClick={() => handleZoomChange(zoomForDevice === 0 ? null : 0)}
                   >
                     Ajustar completa
                   </button>
-                  {imageZoom != null && (
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => onImageZoomChange(null)}>
+                  {zoomForDevice != null && (
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => handleZoomChange(null)}>
                       Restablecer
                     </button>
                   )}
@@ -1608,12 +1690,12 @@ export default function BannerEditor({
                       type="range"
                       min="0"
                       max="150"
-                      value={scrimOpacity ?? 100}
-                      onChange={(e) => onScrimOpacityChange(Number(e.target.value))}
+                      value={scrimForDevice ?? 100}
+                      onChange={(e) => handleScrimChange(Number(e.target.value))}
                     />
                   </label>
-                  {scrimOpacity != null && (
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => onScrimOpacityChange(null)}>
+                  {scrimForDevice != null && (
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => handleScrimChange(null)}>
                       Restablecer
                     </button>
                   )}
@@ -1621,14 +1703,18 @@ export default function BannerEditor({
               )}
             </div>
           )}
-          {onImageZoomChange && imageZoom === 0 && (
+          {onMobileTab && hasMobileOverride && (
+            <button type="button" className="btn btn--ghost btn--sm" onClick={resetMobileOverride}>
+              Usar la misma posición/tamaño/oscurecido que escritorio
+            </button>
+          )}
+          {onImageZoomChange && zoomForDevice === 0 && (
             <p className="page-block__hint" style={{ marginTop: -6 }}>
-              "Ajustar completa" activo: la foto se ve entera en todos los tamaños de pantalla (móvil, tablet,
-              escritorio), incluso si su forma no coincide con la del banner — deja franjas del fondo donde no
-              alcanza a cubrir.
+              "Ajustar completa" activo: la foto se ve entera en esta vista, incluso si su forma no coincide con la
+              del banner — deja franjas del fondo donde no alcanza a cubrir.
             </p>
           )}
-          {onImageZoomChange && imageZoom != null && imageZoom !== 0 && (
+          {onImageZoomChange && zoomForDevice != null && zoomForDevice !== 0 && (
             <p className="page-block__hint" style={{ marginTop: -6 }}>
               Con un tamaño menor a 100% se ve más foto (menos recorte), dejando fondo negro alrededor donde no
               alcanza a cubrir el cuadro — pero esto no se ajusta solo por tamaño de pantalla; si tu foto es muy
@@ -1829,6 +1915,40 @@ export default function BannerEditor({
               Posición
             </button>
           </div>
+          {styleTab === 'texto' && (
+          <div className="banner-editor__text-style-row" role="listbox" aria-label="Estilos de texto prediseñados">
+            {TEXT_STYLE_PRESETS.map((preset) => (
+              <button
+                key={preset.name}
+                type="button"
+                className="banner-editor__text-style-swatch"
+                title={preset.name}
+                style={{
+                  fontFamily: preset.fontFamily,
+                  fontWeight: preset.fontWeight === 'bold' ? 700 : 400,
+                  color: preset.color,
+                  textShadow: preset.textShadow > 0 ? `0 ${preset.textShadow}px ${preset.textShadow * 2}px rgba(0,0,0,.5)` : 'none',
+                  background: preset.glass ? 'rgba(255,255,255,.25)' : preset.backgroundColor ?? undefined,
+                  backdropFilter: preset.glass ? 'blur(6px)' : undefined,
+                  border: preset.borderColor ? `2px solid ${preset.borderColor}` : undefined,
+                }}
+                onClick={() =>
+                  updateElement(selected.id, {
+                    fontFamily: preset.fontFamily,
+                    fontWeight: preset.fontWeight,
+                    color: preset.color,
+                    textShadow: preset.textShadow,
+                    backgroundColor: preset.backgroundColor ?? null,
+                    borderColor: preset.borderColor ?? null,
+                    glass: preset.glass ?? false,
+                  })
+                }
+              >
+                Aa
+              </button>
+            ))}
+          </div>
+          )}
           {styleTab === 'texto' && (
           <div className="banner-editor__toolbar-group">
             <select
@@ -2103,6 +2223,7 @@ export default function BannerEditor({
               <option value="packages">Página de Paquetes</option>
               <option value="collection">Una colección</option>
               <option value="category">Una categoría</option>
+              <option value="cotizador">El Cotizador</option>
               <option value="url">Enlace personalizado</option>
             </select>
           </label>
@@ -2155,6 +2276,21 @@ export default function BannerEditor({
       </BannerEditorSheet>
       )}
 
+      {/* "Vistas" (device tabs) — pinned here, always visible, instead of
+          buried inside the Ajustes sheet (had to open a sheet just to
+          switch which device you're positioning for). */}
+      <div className="banner-editor__device-tabs banner-editor__device-tabs--pinned">
+        {DEVICE_ORDER.map((d) => (
+          <button
+            key={d}
+            type="button"
+            className={`banner-editor__device-tab ${device === d ? 'banner-editor__device-tab--active' : ''}`}
+            onClick={() => setDevice(d)}
+          >
+            {resolvedDeviceRatios[d].label}
+          </button>
+        ))}
+      </div>
       {canvasZoom > 1 && (
         <button type="button" className="banner-editor__zoom-reset" onClick={resetZoom}>
           {Math.round(canvasZoom * 100)}% ✕
@@ -2387,14 +2523,16 @@ export default function BannerEditor({
             <ImageIcon width={18} height={18} />
             Fondo
           </button>
-          <button
-            type="button"
-            className={`banner-editor__tabbar-btn ${activeSheet === 'ajustes' ? 'banner-editor__tabbar-btn--active' : ''}`}
-            onClick={() => setActiveSheet((prev) => (prev === 'ajustes' ? null : 'ajustes'))}
-          >
-            <SettingsIcon width={18} height={18} />
-            Ajustes
-          </button>
+          {onTitleChange && (
+            <button
+              type="button"
+              className={`banner-editor__tabbar-btn ${activeSheet === 'ajustes' ? 'banner-editor__tabbar-btn--active' : ''}`}
+              onClick={() => setActiveSheet((prev) => (prev === 'ajustes' ? null : 'ajustes'))}
+            >
+              <SettingsIcon width={18} height={18} />
+              Ajustes
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -339,7 +339,7 @@ export default function Dashboard() {
       </div>
 
       {periodPanelOpen && (
-        <div className="period-panel-overlay" onClick={() => setPeriodPanelOpen(false)}>
+        <div className="period-panel-overlay" onClick={() => setPeriodPanelOpen(false)} data-no-pull-refresh>
           <div className="period-panel" onClick={(e) => e.stopPropagation()}>
             <div className="period-panel__header">
               <h2>Periodo</h2>

@@ -18,7 +18,7 @@ export default function Modal({
   maxWidth?: number
 }) {
   return createPortal(
-    <div className="confirm-overlay edit-modal-overlay" onClick={onClose}>
+    <div className="confirm-overlay edit-modal-overlay" onClick={onClose} data-no-pull-refresh>
       <div className="edit-modal" style={{ maxWidth }} onClick={(e) => e.stopPropagation()}>
         <div className="edit-modal__header">
           <h2>{title}</h2>

@@ -76,7 +76,13 @@ export default function ImageLightbox({
   if (!current) return null
 
   return createPortal(
-    <div className="image-viewer-overlay" onClick={onClose} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+    <div
+      className="image-viewer-overlay"
+      onClick={onClose}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      data-no-pull-refresh
+    >
       <button type="button" className="icon-btn image-viewer-overlay__close" onClick={onClose} aria-label="Cerrar">
         <CloseIcon />
       </button>

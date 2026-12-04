@@ -185,7 +185,7 @@ export default function AdminLayout() {
       </header>
 
       {drawerOpen && (
-        <div className="admin-drawer-overlay" onClick={() => setDrawerOpen(false)}>
+        <div className="admin-drawer-overlay" onClick={() => setDrawerOpen(false)} data-no-pull-refresh>
           <nav className="admin-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="sidebar-orbs" aria-hidden="true">
               <span className="login-orb login-orb--1" />

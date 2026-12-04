@@ -52,7 +52,7 @@ export default function ImagePreview({ imageUrl, onCropped, allowCrop = true, im
 
       {viewerOpen &&
         createPortal(
-          <div className="image-viewer-overlay" onClick={() => setViewerOpen(false)}>
+          <div className="image-viewer-overlay" onClick={() => setViewerOpen(false)} data-no-pull-refresh>
             <button
               type="button"
               className="icon-btn image-viewer-overlay__close"
