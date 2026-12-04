@@ -10,6 +10,7 @@ type DraftSettings = {
   labelHeightMm: string
   lowStockThreshold: string
   lowStockEnabled: boolean
+  outOfStockEnabled: boolean
   bestsellerMinQty: string
   bestsellerLimit: string
   redirectRailwayDomain: boolean
@@ -21,6 +22,7 @@ function toDraft(s: AppSettings): DraftSettings {
     labelHeightMm: String(s.label_height_mm),
     lowStockThreshold: String(s.low_stock_threshold),
     lowStockEnabled: !!s.low_stock_enabled,
+    outOfStockEnabled: !!s.out_of_stock_enabled,
     bestsellerMinQty: String(s.bestseller_min_qty),
     bestsellerLimit: String(s.bestseller_limit),
     redirectRailwayDomain: !!s.redirect_railway_domain,
@@ -46,7 +48,10 @@ export default function Settings() {
 
   const dirty = !!settings && !!draft && JSON.stringify(toDraft(settings)) !== JSON.stringify(draft)
 
-  function updateField(key: Exclude<keyof DraftSettings, 'lowStockEnabled' | 'redirectRailwayDomain'>, value: string) {
+  function updateField(
+    key: Exclude<keyof DraftSettings, 'lowStockEnabled' | 'outOfStockEnabled' | 'redirectRailwayDomain'>,
+    value: string
+  ) {
     setDraft((d) => (d ? { ...d, [key]: value } : d))
   }
 
@@ -60,6 +65,7 @@ export default function Settings() {
         labelHeightMm: Number(draft.labelHeightMm),
         lowStockThreshold: Number(draft.lowStockThreshold),
         lowStockEnabled: draft.lowStockEnabled,
+        outOfStockEnabled: draft.outOfStockEnabled,
         bestsellerMinQty: Number(draft.bestsellerMinQty),
         bestsellerLimit: Number(draft.bestsellerLimit),
         redirectRailwayDomain: draft.redirectRailwayDomain,
@@ -118,7 +124,7 @@ export default function Settings() {
         <h2 style={{ marginTop: 24 }}>Inventario</h2>
         <ToggleSwitch
           label="Alertas de bajo stock"
-          hint='Muestra "Bajo stock" en Productos y Punto de venta, y dispara una notificación — "Agotado" se muestra siempre, sin importar este switch.'
+          hint='Muestra "Bajo stock" en Productos y Punto de venta, y dispara una notificación — el badge no se ve afectado por este switch, solo la notificación.'
           checked={draft.lowStockEnabled}
           onChange={(checked) => setDraft((d) => (d ? { ...d, lowStockEnabled: checked } : d))}
         />
@@ -135,6 +141,12 @@ export default function Settings() {
             </label>
           </div>
         )}
+        <ToggleSwitch
+          label="Alertas de agotado"
+          hint="Dispara una notificación cuando una talla/color se queda en 0 — si vendes mucho en piezas únicas esto puede llenar tus notificaciones y tapar las de pedidos. El badge de 'Agotado' en Productos y Punto de venta se sigue mostrando siempre, sin importar este switch."
+          checked={draft.outOfStockEnabled}
+          onChange={(checked) => setDraft((d) => (d ? { ...d, outOfStockEnabled: checked } : d))}
+        />
 
         <h2 style={{ marginTop: 24 }}>Más vendido</h2>
         <p className="page-block__hint">

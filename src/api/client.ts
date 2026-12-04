@@ -334,6 +334,8 @@ export const api = {
     request<Order>(`/orders/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   updateOrderPhone: (id: number, phone: string | null) =>
     request<Order>(`/orders/${id}/phone`, { method: 'PATCH', body: JSON.stringify({ phone }) }),
+  updateOrderName: (id: number, name: string | null) =>
+    request<Order>(`/orders/${id}/name`, { method: 'PATCH', body: JSON.stringify({ name }) }),
   updateFulfillmentStatus: (id: number, fulfillmentStatus: FulfillmentStatus) =>
     request<Order>(`/orders/${id}/fulfillment-status`, { method: 'PATCH', body: JSON.stringify({ fulfillmentStatus }) }),
   confirmOrder: (id: number, paymentMethod?: PaymentMethod | null) =>

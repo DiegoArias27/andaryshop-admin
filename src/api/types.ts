@@ -654,6 +654,9 @@ export interface Order {
    * automatic way to learn the customer's number. Independent of
    * customer_phone, which only ever comes from a logged-in account. */
   guest_phone: string | null
+  /** Same idea as guest_phone, for the customer's name — independent of
+   * customer_name, which only ever comes from a logged-in account. */
+  guest_name: string | null
   /** Admin-tracked progress for a WhatsApp order — pago faltante → pedido
    * pendiente → empaquetando → entregado. Null for a POS sale (already
    * paid and handed over at creation). Also the pre-confirm packaging
@@ -784,9 +787,12 @@ export interface AppSettings {
   label_width_mm: number
   label_height_mm: number
   low_stock_threshold: number
-  /** "Agotado" (stock 0) is always shown regardless — this only switches
-   * the non-zero "bajo stock" level off (badges, filters, notifications). */
+  /** Only switches the "bajo stock" notification off — the badge in
+   * Productos/Punto de venta still always shows regardless. */
   low_stock_enabled: number
+  /** Same idea, for the "agotado" notification — the badge elsewhere in the
+   * admin UI isn't affected by this either. */
+  out_of_stock_enabled: number
   bestseller_min_qty: number
   bestseller_limit: number
   /** On by default — the frontend's own raw *.up.railway.app address
@@ -802,6 +808,7 @@ export interface AppSettingsUpdate {
   labelHeightMm?: number
   lowStockThreshold?: number
   lowStockEnabled?: boolean
+  outOfStockEnabled?: boolean
   bestsellerMinQty?: number
   bestsellerLimit?: number
   redirectRailwayDomain?: boolean

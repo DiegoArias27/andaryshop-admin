@@ -432,6 +432,9 @@ function OrderCard({
   const [editingPhone, setEditingPhone] = useState(false)
   const [phoneDraft, setPhoneDraft] = useState(order.guest_phone ?? '')
   const [savingPhone, setSavingPhone] = useState(false)
+  const [editingName, setEditingName] = useState(false)
+  const [nameDraft, setNameDraft] = useState(order.guest_name ?? '')
+  const [savingName, setSavingName] = useState(false)
   const [showPaymentPicker, setShowPaymentPicker] = useState(false)
   const [confirmPaymentMethod, setConfirmPaymentMethod] = useState<PaymentMethod>('cash')
   const [updatingFulfillmentStatus, setUpdatingFulfillmentStatus] = useState(false)
@@ -609,6 +612,20 @@ function OrderCard({
     }
   }
 
+  async function handleSaveName() {
+    setSavingName(true)
+    try {
+      await api.updateOrderName(order.id, nameDraft.trim() || null)
+      setEditingName(false)
+      onChanged()
+      toast('Nombre actualizado')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error al guardar el nombre', 'error')
+    } finally {
+      setSavingName(false)
+    }
+  }
+
   async function handleCancelSale() {
     const ok = await confirmDialog({
       title: '¿Cancelar esta venta?',
@@ -728,6 +745,44 @@ function OrderCard({
         <div>
           <span className={`order-status order-status--${statusClass}`}>{statusLabel}</span>
           <span className="tag order-card__source-tag">{SOURCE_LABELS[order.source]}</span>
+          {!order.customer_name && (
+            <span className="order-card__phone order-card__phone--inline">
+              {editingName ? (
+                <>
+                  <input
+                    value={nameDraft}
+                    onChange={(e) => setNameDraft(e.target.value)}
+                    placeholder="Nombre del cliente"
+                    autoFocus
+                  />
+                  <button type="button" className="btn btn--accent btn--sm" onClick={handleSaveName} disabled={savingName}>
+                    {savingName ? 'Guardando…' : 'Guardar'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm"
+                    onClick={() => {
+                      setNameDraft(order.guest_name ?? '')
+                      setEditingName(false)
+                    }}
+                  >
+                    Cancelar
+                  </button>
+                </>
+              ) : order.guest_name ? (
+                <>
+                  <span>🙂 {order.guest_name}</span>
+                  <button type="button" className="icon-btn icon-btn--ghost" onClick={() => setEditingName(true)} aria-label="Editar nombre">
+                    <EditIcon width={14} height={14} />
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditingName(true)}>
+                  + Agregar nombre
+                </button>
+              )}
+            </span>
+          )}
           {!order.customer_phone && (
             <span className="order-card__phone order-card__phone--inline">
               {editingPhone ? (
