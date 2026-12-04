@@ -24,6 +24,7 @@ export default function NotificationsBell() {
   const [rows, setRows] = useState<AppNotification[]>([])
   const [unread, setUnread] = useState(0)
   const [pushStatus, setPushStatus] = useState<'idle' | 'subscribing' | 'on' | 'denied' | 'error'>('idle')
+  const [pushErrorDetail, setPushErrorDetail] = useState<string | null>(null)
   const lastSeenIdRef = useRef<number | null>(null)
   const firstLoadRef = useRef(true)
 
@@ -80,11 +81,14 @@ export default function NotificationsBell() {
 
   async function handleEnablePush() {
     setPushStatus('subscribing')
+    setPushErrorDetail(null)
     try {
       const result = await subscribeToPush()
-      setPushStatus(result === 'subscribed' ? 'on' : result === 'denied' ? 'denied' : 'error')
-    } catch {
+      setPushStatus(result.status === 'subscribed' ? 'on' : result.status === 'denied' ? 'denied' : 'error')
+      if (result.status === 'error') setPushErrorDetail(result.detail)
+    } catch (err) {
       setPushStatus('error')
+      setPushErrorDetail(err instanceof Error ? `${err.name}: ${err.message}` : String(err))
     }
   }
 
@@ -133,7 +137,6 @@ export default function NotificationsBell() {
                 className="btn btn--sm btn--outline"
                 onClick={handleEnablePush}
                 disabled={pushStatus === 'subscribing'}
-                title={pushStatus === 'error' ? 'Algo falló después del permiso — revisa la consola o inténtalo de nuevo' : undefined}
               >
                 {pushStatus === 'subscribing'
                   ? 'Activando…'
@@ -144,6 +147,7 @@ export default function NotificationsBell() {
                       : 'Activar avisos'}
               </button>
             )}
+            {pushStatus === 'error' && pushErrorDetail && <p className="form-error">{pushErrorDetail}</p>}
           </div>
           {rows.length === 0 ? (
             <p className="notifications-bell__empty">Sin notificaciones por ahora.</p>

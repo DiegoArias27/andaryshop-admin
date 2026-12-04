@@ -15,7 +15,19 @@ export function isPushSupported(): boolean {
   return 'serviceWorker' in navigator && 'PushManager' in window && typeof Notification !== 'undefined'
 }
 
-export type PushSubscribeResult = 'subscribed' | 'denied' | 'unsupported' | 'error'
+export type PushSubscribeResult =
+  | { status: 'subscribed' }
+  | { status: 'denied' }
+  | { status: 'unsupported' }
+  // detail names WHICH step failed and why — iPhone has no easy console
+  // access, so this is what actually lets the admin report back something
+  // diagnosable instead of just "it didn't work".
+  | { status: 'error'; detail: string }
+
+function describeError(err: unknown): string {
+  if (err instanceof Error) return `${err.name}: ${err.message}`
+  return String(err)
+}
 
 /** Requests notification permission (must be called from a user gesture),
  * registers the service worker and subscribes to push — a no-op if already
@@ -26,30 +38,47 @@ export type PushSubscribeResult = 'subscribed' | 'denied' | 'unsupported' | 'err
  * debugging a real failure that had nothing to do with the permission
  * prompt. */
 export async function subscribeToPush(): Promise<PushSubscribeResult> {
-  if (!isPushSupported()) return 'unsupported'
+  if (!isPushSupported()) return { status: 'unsupported' }
 
   const permission = await Notification.requestPermission()
-  if (permission !== 'granted') return 'denied'
+  if (permission !== 'granted') return { status: 'denied' }
 
+  let registration: ServiceWorkerRegistration
   try {
-    const registration = await navigator.serviceWorker.register('/sw.js')
+    registration = await navigator.serviceWorker.register('/sw.js')
     await navigator.serviceWorker.ready
+  } catch (err) {
+    return { status: 'error', detail: `service worker: ${describeError(err)}` }
+  }
 
-    let subscription = await registration.pushManager.getSubscription()
-    if (!subscription) {
-      const { publicKey } = await api.getVapidPublicKey()
+  let subscription = await registration.pushManager.getSubscription()
+  if (!subscription) {
+    let publicKey: string
+    try {
+      ;({ publicKey } = await api.getVapidPublicKey())
+    } catch (err) {
+      return { status: 'error', detail: `clave del servidor: ${describeError(err)}` }
+    }
+    if (!publicKey) {
+      return { status: 'error', detail: 'clave del servidor: VAPID_PUBLIC_KEY no está configurada en el backend' }
+    }
+    try {
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(publicKey).buffer as ArrayBuffer,
       })
+    } catch (err) {
+      return { status: 'error', detail: `suscripción: ${describeError(err)}` }
     }
-
-    await api.subscribeToPush(subscription.toJSON())
-    return 'subscribed'
-  } catch (err) {
-    console.error('[push] subscribe failed after permission was already granted:', err)
-    return 'error'
   }
+
+  try {
+    await api.subscribeToPush(subscription.toJSON())
+  } catch (err) {
+    return { status: 'error', detail: `guardar en el servidor: ${describeError(err)}` }
+  }
+
+  return { status: 'subscribed' }
 }
 
 export async function getPushSubscriptionStatus(): Promise<NotificationPermission | 'unsupported'> {
