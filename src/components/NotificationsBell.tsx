@@ -34,7 +34,7 @@ export default function NotificationsBell() {
     let cancelled = false
     async function poll() {
       try {
-        const data = await api.getNotifications({ limit: BELL_LIMIT })
+        const data = await api.getNotifications({ limit: BELL_LIMIT, unreadOnly: true })
         if (cancelled) return
         const newestId = data.rows[0]?.id ?? null
         if (!firstLoadRef.current && newestId != null && newestId !== lastSeenIdRef.current) {
@@ -125,6 +125,11 @@ export default function NotificationsBell() {
     }
   }
 
+  // Rows are fetched unread-only already, but a row marked read locally
+  // (via its own "marcar leída") should disappear from the panel right
+  // away too, not just on the next poll.
+  const visibleRows = rows.filter((n) => !n.read_at)
+
   return (
     <div className="notifications-bell" ref={wrapRef}>
       {open && (
@@ -149,7 +154,7 @@ export default function NotificationsBell() {
             )}
             {pushStatus === 'error' && pushErrorDetail && <p className="form-error">{pushErrorDetail}</p>}
           </div>
-          {rows.length === 0 ? (
+          {visibleRows.length === 0 ? (
             <p className="notifications-bell__empty">Sin notificaciones por ahora.</p>
           ) : (
             <>
@@ -159,8 +164,14 @@ export default function NotificationsBell() {
                 </button>
               )}
               <ul className="notification-row-list">
-                {rows.map((n) => (
-                  <NotificationRow key={n.id} notification={n} onRead={handleRead} onDelete={handleDelete} />
+                {visibleRows.map((n) => (
+                  <NotificationRow
+                    key={n.id}
+                    notification={n}
+                    onRead={handleRead}
+                    onDelete={handleDelete}
+                    onNavigate={() => setOpen(false)}
+                  />
                 ))}
               </ul>
             </>

@@ -388,10 +388,11 @@ export const api = {
     request<void>('/notifications/subscribe', { method: 'POST', body: JSON.stringify(subscription) }),
   unsubscribeFromPush: (endpoint: string) =>
     request<void>('/notifications/unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint }) }),
-  getNotifications: (params?: { limit?: number; offset?: number }) => {
+  getNotifications: (params?: { limit?: number; offset?: number; unreadOnly?: boolean }) => {
     const qs = new URLSearchParams()
     if (params?.limit != null) qs.set('limit', String(params.limit))
     if (params?.offset != null) qs.set('offset', String(params.offset))
+    if (params?.unreadOnly) qs.set('unreadOnly', 'true')
     const query = qs.toString()
     return request<NotificationsResponse>(`/notifications${query ? `?${query}` : ''}`)
   },
