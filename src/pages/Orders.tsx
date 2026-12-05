@@ -47,7 +47,25 @@ import {
   WhatsappIcon,
 } from '../components/icons'
 
-const STOREFRONT_URL = import.meta.env.VITE_STOREFRONT_URL || 'http://localhost:5173'
+// VITE_STOREFRONT_URL can be "railway-url,real-domain" (comma-separated,
+// same convention as the backend's FRONTEND_URL) — pick the real domain,
+// not both stuck together, for the link this page copies to the clipboard.
+function pickStorefrontUrl(raw: string): string {
+  const candidates = raw
+    .split(',')
+    .map((v) => v.trim().replace(/\/$/, ''))
+    .filter(Boolean)
+  const real = candidates.find((v) => {
+    try {
+      return !new URL(v).hostname.toLowerCase().endsWith('.up.railway.app')
+    } catch {
+      return false
+    }
+  })
+  return real ?? candidates[0] ?? ''
+}
+
+const STOREFRONT_URL = pickStorefrontUrl(import.meta.env.VITE_STOREFRONT_URL ?? '') || 'http://localhost:5173'
 
 const STATUS_LABELS: Record<OrderStatus, string> = {
   pending: 'Pendiente',
