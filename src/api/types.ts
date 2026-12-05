@@ -652,6 +652,10 @@ export interface Order {
    * blocked) — null for a pending/confirmed order, or one cancelled before
    * this field existed. */
   cancel_reason: string | null
+  /** Summary of the customer's own last self-service edit (/pedido/:token's
+   * "Editar pedido") — e.g. "Quitó: X x1. Agregó: Y x2." Null if it's never
+   * been edited that way. */
+  last_edit_note: string | null
   /** 'whatsapp' — sent by a customer from the storefront; 'pos' — rung up
    * in-person from Punto de venta (already confirmed the moment it exists). */
   source: OrderSource
@@ -1003,7 +1007,7 @@ export interface ReturnCreateInput {
   newVariantId?: number
 }
 
-export type NotificationType = 'low_stock' | 'out_of_stock' | 'cash_cut' | 'whatsapp_order'
+export type NotificationType = 'low_stock' | 'out_of_stock' | 'cash_cut' | 'whatsapp_order' | 'order_updated'
 
 export interface AppNotification {
   id: number
@@ -1011,6 +1015,7 @@ export interface AppNotification {
   title: string
   body: string
   product_id: number | null
+  order_id: number | null
   product_name: string | null
   product_slug: string | null
   product_image_url: string | null

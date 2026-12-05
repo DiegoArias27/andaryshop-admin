@@ -3,12 +3,13 @@ import { Link } from 'react-router-dom'
 import type { AppNotification } from '../api/types'
 import { notificationLink } from '../utils/notificationLink'
 import ImageLightbox from './ImageLightbox'
-import { CheckIcon, NoStockIcon, ScissorsIcon, TrashIcon, WarningIcon, WhatsappIcon } from './icons'
+import { CheckIcon, EditIcon, NoStockIcon, ScissorsIcon, TrashIcon, WarningIcon, WhatsappIcon } from './icons'
 
 function iconFor(type: AppNotification['type']) {
   if (type === 'out_of_stock') return <NoStockIcon width={16} height={16} fill="currentColor" style={{ color: 'var(--red)' }} />
   if (type === 'cash_cut') return <ScissorsIcon width={16} height={16} style={{ color: 'var(--green)' }} />
   if (type === 'whatsapp_order') return <WhatsappIcon width={16} height={16} style={{ color: 'var(--green)' }} />
+  if (type === 'order_updated') return <EditIcon width={16} height={16} style={{ color: 'var(--blue)' }} />
   return <WarningIcon width={16} height={16} fill="currentColor" style={{ color: 'var(--amber)' }} />
 }
 

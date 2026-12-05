@@ -946,6 +946,11 @@ function OrderCard({
             <p className="order-card__discount">Descuento total: -{formatPrice(order.discount_amount)}</p>
           )}
           {order.notes && <p className="order-card__notes">Notas: {order.notes}</p>}
+          {order.last_edit_note && (
+            <p className="order-card__edit-note">
+              <EditIcon width={13} height={13} /> El cliente editó este pedido: {order.last_edit_note}
+            </p>
+          )}
 
           {error && <p className="form-error">{error}</p>}
           {error?.startsWith('Stock insuficiente') && (

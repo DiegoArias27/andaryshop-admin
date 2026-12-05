@@ -7501,6 +7501,23 @@ img {
   font-style: italic;
 }
 
+.order-card__edit-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 15px;
+  color: var(--blue);
+  margin: 8px 0 0;
+  background: rgba(37, 99, 235, 0.08);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.order-card__edit-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
 .order-card__settle-row {
   display: flex;
   align-items: center;

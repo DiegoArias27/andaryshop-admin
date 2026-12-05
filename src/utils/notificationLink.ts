@@ -8,6 +8,9 @@ import type { AppNotification } from '../api/types'
 export function notificationLink(n: AppNotification): string | null {
   if (n.type === 'cash_cut') return '/cortes'
   if (n.type === 'whatsapp_order') return '/pedidos?status=pending&source=whatsapp'
+  // A customer's own self-service edit (/pedido/:token) — straight to that
+  // exact order, same deep link Returns.tsx's own "Venta #X" link uses.
+  if (n.type === 'order_updated' && n.order_id != null) return `/pedidos?orderId=${n.order_id}`
   // #variantes scrolls straight to Tallas e Inventario (see
   // ProductEditor.tsx) — a stock alert is always about a specific size/
   // color's count, never the product's basic info.
