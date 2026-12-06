@@ -39,11 +39,13 @@ import {
   GiftIcon,
   LayersIcon,
   PackageIcon,
+  PhoneIcon,
   PlusIcon,
   ScissorsIcon,
   SearchIcon,
   TagIcon,
   TransferIcon,
+  UserIcon,
   WhatsappIcon,
 } from '../components/icons'
 
@@ -344,6 +346,27 @@ function StatTable({
 // something owed. Always empty for a confirmed order — stock was already
 // deducted for exactly what was charged, so a LATER stock change must never
 // retroactively change a sale that already happened.
+const DAY_NAMES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
+
+function startOfDay(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate())
+}
+
+/** "Hoy"/"Ayer"/"Antier", then the day name through the rest of the week,
+ * instead of spelling out the date every time — that's almost always what
+ * a normal Ventas session is actually looking at. Anything a week or more
+ * old still falls back to the full date, same as before. */
+function formatOrderDate(iso: string): string {
+  const date = new Date(iso)
+  const time = date.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' })
+  const diffDays = Math.round((startOfDay(new Date()).getTime() - startOfDay(date).getTime()) / 86_400_000)
+  if (diffDays === 0) return `Hoy, ${time}`
+  if (diffDays === 1) return `Ayer, ${time}`
+  if (diffDays === 2) return `Antier, ${time}`
+  if (diffDays > 2 && diffDays < 7) return `${DAY_NAMES[date.getDay()]}, ${time}`
+  return date.toLocaleString('es-MX')
+}
+
 function itemLineTotal(item: OrderItem, outOfStock: Set<number> = new Set()): number {
   if (item.is_gift) return 0
   if (item.variant_id != null && outOfStock.has(item.variant_id)) return 0
@@ -422,6 +445,7 @@ function OrderCard({
   onChanged: () => void
 }) {
   const [editing, setEditing] = useState(false)
+  const [itemsOpen, setItemsOpen] = useState(false)
   const [showReturnModal, setShowReturnModal] = useState(false)
   const [draftItems, setDraftItems] = useState<OrderItemInput[]>([])
   const [draftDiscount, setDraftDiscount] = useState('0')
@@ -745,6 +769,7 @@ function OrderCard({
 
   const grossTotal = orderTotal(order, outOfStockVariantIds)
   const netTotal = netOrderTotal(order, returns, outOfStockVariantIds)
+  const totalPieces = order.items.reduce((sum, item) => sum + item.quantity, 0)
   const netAdjustment = returns.reduce((sum, r) => sum + returnNetDiff(r), 0)
   // Whichever way it went (money owed to the store or back to the
   // customer), name it plainly instead of just showing a smaller number.
@@ -804,8 +829,15 @@ function OrderCard({
                   </button>
                 </>
               ) : (
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditingName(true)}>
-                  + Agregar nombre
+                <button
+                  type="button"
+                  className="icon-btn icon-btn--ghost icon-btn--add"
+                  onClick={() => setEditingName(true)}
+                  aria-label="Agregar nombre"
+                  title="Agregar nombre"
+                >
+                  <PlusIcon width={12} height={12} />
+                  <UserIcon width={14} height={14} />
                 </button>
               )}
             </span>
@@ -842,8 +874,15 @@ function OrderCard({
                   </button>
                 </>
               ) : (
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditingPhone(true)}>
-                  + Agregar teléfono
+                <button
+                  type="button"
+                  className="icon-btn icon-btn--ghost icon-btn--add"
+                  onClick={() => setEditingPhone(true)}
+                  aria-label="Agregar teléfono"
+                  title="Agregar teléfono"
+                >
+                  <PlusIcon width={12} height={12} />
+                  <PhoneIcon width={14} height={14} />
                 </button>
               )}
             </span>
@@ -865,7 +904,7 @@ function OrderCard({
             </select>
           )}
           <strong className="order-card__id">Venta #{order.id}</strong>
-          <span className="order-card__date">{new Date(order.created_at).toLocaleString('es-MX')}</span>
+          <span className="order-card__date">{formatOrderDate(order.created_at)}</span>
           {order.source === 'whatsapp' && (
             <button type="button" className="btn btn--ghost btn--sm" onClick={handleCopyLink}>
               <CopyIcon width={14} height={14} /> Link
@@ -879,6 +918,9 @@ function OrderCard({
           )}
         </div>
         <div className="order-card__total">
+          <span className="order-card__total-pieces">
+            {totalPieces} {totalPieces === 1 ? 'pieza' : 'piezas'}
+          </span>
           {netTotal !== grossTotal && <span className="order-card__total-original">{formatPrice(grossTotal)}</span>}
           {formatPrice(netTotal)}
         </div>
@@ -886,7 +928,23 @@ function OrderCard({
 
       {!editing ? (
         <>
-          {itemGroups.map((group) => (
+          <button
+            type="button"
+            className="order-card__items-toggle"
+            onClick={() => setItemsOpen((v) => !v)}
+            aria-expanded={itemsOpen}
+          >
+            <span>
+              {totalPieces} {totalPieces === 1 ? 'prenda' : 'prendas'}
+            </span>
+            <ChevronRightIcon
+              width={14}
+              height={14}
+              className={`order-card__items-chevron ${itemsOpen ? 'order-card__items-chevron--open' : ''}`}
+            />
+          </button>
+          {itemsOpen &&
+          itemGroups.map((group) => (
             <div key={group.label} className="order-card__group">
               {showGroupLabels && <h4 className="order-card__group-label">{group.label}</h4>}
               <ul className="order-card__items">

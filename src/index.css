@@ -210,6 +210,22 @@ img {
   background: var(--gray-100);
 }
 
+/* Compact "+ [icon]" pill for order-card__header's add-name/add-phone
+   buttons — same visible white/bordered look as .btn--ghost (a fully
+   transparent icon-btn here would be too easy to miss, same lesson as the
+   "Editar pedido" ghost button), just narrower than spelling out the
+   whole label. */
+.icon-btn--add {
+  gap: 2px;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  padding: 5px 8px;
+}
+
+.icon-btn--add:hover {
+  background: var(--gray-100);
+}
+
 .back-to-top {
   position: fixed;
   right: 20px;
@@ -7362,6 +7378,19 @@ img {
   text-align: right;
 }
 
+/* Piece count sits above the price(s) so the total reads as a real
+   breakdown (piezas -> costo original si cambió -> total) instead of
+   just a lump sum. */
+.order-card__total-pieces {
+  display: block;
+  font-size: 15px;
+  font-weight: 500;
+  font-family: var(--font-body);
+  color: var(--gray-400);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
 /* The order's original total before a return/exchange netted it out — see
    netOrderTotal() in Orders.tsx. */
 .order-card__total-original {
@@ -7432,6 +7461,39 @@ img {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* Collapsed by default — a long Ventas list reads a lot cleaner as just
+   header + price rows, with the actual garments a deliberate click away
+   instead of always-expanded clutter. */
+.order-card__items-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: var(--gray-50);
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--black);
+  cursor: pointer;
+}
+
+.order-card__items-toggle:hover {
+  background: var(--gray-100);
+}
+
+.order-card__items-chevron {
+  transition: transform 0.15s ease;
+  flex-shrink: 0;
+}
+
+.order-card__items-chevron--open {
+  transform: rotate(90deg);
 }
 
 .order-card__group + .order-card__group {

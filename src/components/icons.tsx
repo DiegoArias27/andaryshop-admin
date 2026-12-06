@@ -477,6 +477,23 @@ export function UsersIcon(props: IconProps) {
   )
 }
 
+export function UserIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M4.5 20c0-4.1 3.4-7.5 7.5-7.5s7.5 3.4 7.5 7.5" />
+    </svg>
+  )
+}
+
+export function PhoneIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M5 4h3.3l1.4 4.2-2 1.7a12.5 12.5 0 0 0 5.4 5.4l1.7-2 4.2 1.4V18a2 2 0 0 1-2 2h-.5C9.7 20 4 14.3 4 7.5V7a2 2 0 0 1 1-1.7" />
+    </svg>
+  )
+}
+
 export function ReturnIcon(props: IconProps) {
   return (
     <svg {...base} {...props}>
