@@ -6172,7 +6172,11 @@ img {
      this corner that without this, taps here were landing on the stage
      (which sits later in the DOM) instead of the button underneath it. */
   z-index: 2;
-  background: rgba(255, 255, 255, 0.12);
+  /* Was rgba(255, 255, 255, 0.12) — nearly invisible against a light-colored
+     product photo (same white-on-white problem the overlay's dark scrim
+     doesn't reach way out here in the corner). A dark, more opaque circle
+     reads clearly over any photo instead. */
+  background: rgba(13, 13, 13, 0.55);
   color: #ffffff;
 }
 
@@ -6413,7 +6417,7 @@ img {
 }
 
 .image-viewer-overlay__close:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(13, 13, 13, 0.75);
 }
 
 .image-uploader--inline {
