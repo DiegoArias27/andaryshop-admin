@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type {
@@ -28,12 +29,14 @@ import ImageLightbox, { type LightboxImage } from '../components/ImageLightbox'
 import { productGallery } from '../utils/productGallery'
 import {
   AwardIcon,
+  CalendarIcon,
   CardIcon,
   CartIcon,
   CashIcon,
   ChartIcon,
   CheckIcon,
   ChevronRightIcon,
+  CloseIcon,
   CopyIcon,
   EditIcon,
   GiftIcon,
@@ -368,6 +371,46 @@ function formatOrderDate(iso: string): string {
   return date.toLocaleString('es-MX')
 }
 
+const IMAGES_PER_ITEM = 2
+
+/** Up to IMAGES_PER_ITEM photos for one order line — this item's own color
+ * if the product has per-color shots, else the product's gallery as a
+ * whole, else just the line's own frozen snapshot photo. */
+function imagesForOrderItem(item: OrderItem, products: Product[] | null): string[] {
+  const product = item.product_id != null ? (products ?? []).find((p) => p.id === item.product_id) : undefined
+  if (!product) return item.main_image_url ? [item.main_image_url] : []
+  const colorImages = product.images.filter((img) => img.color_name === item.color_name)
+  const pool = colorImages.length > 0 ? colorImages : product.images
+  const urls = [...pool].sort((a, b) => a.sort_order - b.sort_order).map((img) => img.image_url)
+  if (urls.length > 0) return urls.slice(0, IMAGES_PER_ITEM)
+  return item.main_image_url ? [item.main_image_url] : []
+}
+
+/** The whole order's photos in one swipeable set — clicking any one item's
+ * thumbnail opens this instead of just that single product's own gallery,
+ * capped at IMAGES_PER_ITEM per line so a big order doesn't turn into a
+ * hundred-photo scroll. */
+function galleryForOrderItems(items: OrderItem[], products: Product[] | null): LightboxImage[] {
+  const images: LightboxImage[] = []
+  for (const item of items) {
+    const label = `${item.product_name}${item.size ? ` — Talla ${item.size}` : ''}${item.color_name ? `, ${item.color_name}` : ''}`
+    for (const url of imagesForOrderItem(item, products)) images.push({ url, label })
+  }
+  return images
+}
+
+/** Where a given line's photos start within galleryForOrderItems' flat
+ * list, so clicking its thumbnail opens the viewer already on its own
+ * first photo instead of always at the order's very first image. */
+function galleryStartIndex(items: OrderItem[], products: Product[] | null, clickedItemId: number): number {
+  let idx = 0
+  for (const item of items) {
+    if (item.id === clickedItemId) return idx
+    idx += imagesForOrderItem(item, products).length
+  }
+  return 0
+}
+
 function itemLineTotal(item: OrderItem, outOfStock: Set<number> = new Set()): number {
   if (item.is_gift) return 0
   if (item.variant_id != null && outOfStock.has(item.variant_id)) return 0
@@ -468,6 +511,71 @@ function draftItemFromOrderItem(i: OrderItem): OrderItemInput {
   }
 }
 
+/** "05/12" from a "2026-12-05" date-input value — just for the Periodo
+ * trigger button's own summary label, nowhere else. */
+function shortDate(iso: string): string {
+  const [, m, d] = iso.split('-')
+  return `${d}/${m}`
+}
+
+/** Periodo + Desde/Hasta used to sit inline, always taking up their own
+ * row above the sales list — now tucked behind a single "Periodo: X"
+ * button that opens this instead, same slide-in-from-the-edge idea as the
+ * mobile nav drawer (admin-drawer), just from the right so it doesn't
+ * collide with that one. Canal stays outside this panel, inline — it's
+ * its own separate filter, not part of "when". */
+function PeriodPanel({
+  quickRange,
+  from,
+  to,
+  onQuickRangeChange,
+  onFromChange,
+  onToChange,
+  onClose,
+}: {
+  quickRange: QuickRange
+  from: string
+  to: string
+  onQuickRangeChange: (r: QuickRange) => void
+  onFromChange: (v: string) => void
+  onToChange: (v: string) => void
+  onClose: () => void
+}) {
+  return createPortal(
+    <div className="period-panel-overlay" onClick={onClose} data-no-pull-refresh>
+      <div className="period-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="period-panel__header">
+          <h2>Periodo</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar">
+            <CloseIcon />
+          </button>
+        </div>
+        <div className="period-panel__body">
+          <label className="form-field">
+            Periodo
+            <select value={quickRange} onChange={(e) => onQuickRangeChange(e.target.value as QuickRange)}>
+              {(Object.keys(QUICK_RANGE_LABELS) as QuickRange[]).map((r) => (
+                <option key={r} value={r}>
+                  {QUICK_RANGE_LABELS[r]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="form-field">
+            Desde
+            <input type="date" value={from} onChange={(e) => onFromChange(e.target.value)} />
+          </label>
+          <label className="form-field">
+            Hasta
+            <input type="date" value={to} onChange={(e) => onToChange(e.target.value)} />
+          </label>
+        </div>
+      </div>
+    </div>,
+    document.body
+  )
+}
+
 function OrderCard({
   order,
   returns,
@@ -495,6 +603,7 @@ function OrderCard({
   const [cancelError, setCancelError] = useState<string | null>(null)
   const [cancelling, setCancelling] = useState(false)
   const [viewerImages, setViewerImages] = useState<LightboxImage[] | null>(null)
+  const [viewerStartIndex, setViewerStartIndex] = useState(0)
   // An order item's photo is a frozen snapshot from whenever the sale was
   // made — if that exact file was later deleted/replaced (the product got a
   // new photo, or lost it entirely), the URL 404s. Tracked per key (see
@@ -991,7 +1100,10 @@ function OrderCard({
                       <button
                         type="button"
                         className="order-card__item-thumb-btn"
-                        onClick={() => setViewerImages(galleryForItem(item.product_id, item.main_image_url, item.product_name))}
+                        onClick={() => {
+                          setViewerImages(galleryForOrderItems(order.items, products))
+                          setViewerStartIndex(galleryStartIndex(order.items, products, item.id))
+                        }}
                         aria-label="Ver imagen en grande"
                       >
                         <img src={thumb.url} alt="" onError={() => markImageBroken(thumb.errorKey)} />
@@ -1345,7 +1457,14 @@ function OrderCard({
       )}
 
       {viewerImages && viewerImages.length > 0 && (
-        <ImageLightbox images={viewerImages} initialIndex={0} onClose={() => setViewerImages(null)} />
+        <ImageLightbox
+          images={viewerImages}
+          initialIndex={viewerStartIndex}
+          onClose={() => {
+            setViewerImages(null)
+            setViewerStartIndex(0)
+          }}
+        />
       )}
     </div>
   )
@@ -1391,6 +1510,7 @@ export default function Orders() {
   const [quickRange, setQuickRange] = useState<QuickRange>(
     initialConfirmedFrom || initialConfirmedTo || initialFrom ? 'custom' : 'this_week'
   )
+  const [periodPanelOpen, setPeriodPanelOpen] = useState(false)
   // Arriving from a corte's own "Ver ventas" link defaults the status
   // filter to Confirmada — a corte's own total only ever counts confirmed
   // sales, so showing pendientes/canceladas mixed in here (even though the
@@ -1661,24 +1781,10 @@ export default function Orders() {
         </div>
       ) : (
       <div className="orders-filters">
-        <label className="form-field">
-          Periodo
-          <select value={quickRange} onChange={(e) => handleQuickRangeChange(e.target.value as QuickRange)}>
-            {(Object.keys(QUICK_RANGE_LABELS) as QuickRange[]).map((r) => (
-              <option key={r} value={r}>
-                {QUICK_RANGE_LABELS[r]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="form-field">
-          Desde
-          <input type="date" value={from} onChange={(e) => handleManualDateChange(setFrom, e.target.value)} />
-        </label>
-        <label className="form-field">
-          Hasta
-          <input type="date" value={to} onChange={(e) => handleManualDateChange(setTo, e.target.value)} />
-        </label>
+        <button type="button" className="period-trigger" onClick={() => setPeriodPanelOpen(true)}>
+          <CalendarIcon width={15} height={15} />
+          Periodo: {quickRange === 'custom' ? `${shortDate(from)} – ${shortDate(to)}` : QUICK_RANGE_LABELS[quickRange]}
+        </button>
         <div className="form-field">
           Canal
           <div className="channel-switch">
@@ -1691,14 +1797,14 @@ export default function Orders() {
             </button>
             <button
               type="button"
-              className={`channel-switch__btn ${source === 'whatsapp' ? 'channel-switch__btn--active' : ''}`}
+              className={`channel-switch__btn channel-switch__btn--whatsapp ${source === 'whatsapp' ? 'channel-switch__btn--active' : ''}`}
               onClick={() => setSource('whatsapp')}
             >
               <WhatsappIcon /> WhatsApp
             </button>
             <button
               type="button"
-              className={`channel-switch__btn ${source === 'pos' ? 'channel-switch__btn--active' : ''}`}
+              className={`channel-switch__btn channel-switch__btn--pos ${source === 'pos' ? 'channel-switch__btn--active' : ''}`}
               onClick={() => setSource('pos')}
             >
               <CartIcon /> Mostrador
@@ -1706,6 +1812,18 @@ export default function Orders() {
           </div>
         </div>
       </div>
+      )}
+
+      {periodPanelOpen && (
+        <PeriodPanel
+          quickRange={quickRange}
+          from={from}
+          to={to}
+          onQuickRangeChange={handleQuickRangeChange}
+          onFromChange={(v) => handleManualDateChange(setFrom, v)}
+          onToChange={(v) => handleManualDateChange(setTo, v)}
+          onClose={() => setPeriodPanelOpen(false)}
+        />
       )}
 
       {data && (

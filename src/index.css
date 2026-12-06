@@ -6619,6 +6619,81 @@ img {
   margin-bottom: 0;
 }
 
+.period-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--black);
+  font-family: inherit;
+  cursor: pointer;
+  height: 42px;
+}
+
+.period-trigger:hover {
+  background: var(--gray-100);
+}
+
+/* Periodo + Desde/Hasta used to sit inline as their own row — now behind
+   a single button that opens this, sliding in from the right (mirrors
+   .admin-drawer's mobile nav, which comes from the left, so the two never
+   fight for the same edge). */
+.period-panel-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(13, 13, 13, 0.5);
+  z-index: 60;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.period-panel {
+  width: min(360px, 88vw);
+  height: 100%;
+  background: var(--white);
+  display: flex;
+  flex-direction: column;
+  padding: 20px 20px 24px;
+  overflow-y: auto;
+  animation: period-panel-in 0.18s ease-out;
+}
+
+@keyframes period-panel-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.period-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.period-panel__header h2 {
+  font-size: 19px;
+  margin: 0;
+}
+
+.period-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.period-panel__body .form-field {
+  margin-bottom: 16px;
+}
+
 .orders-summary {
   display: flex;
   flex-direction: column;
@@ -6629,10 +6704,16 @@ img {
   margin-bottom: 20px;
 }
 
+/* Slides sideways instead of wrapping onto a second line — on a narrow
+   screen "Todas/Pendientes/Confirmadas/Canceladas/Cambios/Devoluciones"
+   is too many pills to ever fit in one row's width anyway, and wrapping
+   made the page jump around as filters toggled. */
 .status-stats {
   display: flex;
   gap: 12px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   margin-bottom: 24px;
 }
 
@@ -6646,6 +6727,7 @@ img {
   border: 2px solid transparent;
   background: var(--gray-100);
   min-width: 100px;
+  flex-shrink: 0;
   cursor: pointer;
   transition: transform 0.12s ease, box-shadow 0.12s ease;
   font-family: inherit;
@@ -6766,6 +6848,17 @@ img {
 .channel-switch__btn--active {
   background: var(--black);
   color: var(--white);
+}
+
+/* WhatsApp and Mostrador each get their own color once selected, instead
+   of both just turning the same plain black "active" pill — makes it
+   obvious which channel is active at a glance. */
+.channel-switch__btn--whatsapp.channel-switch__btn--active {
+  background: var(--green);
+}
+
+.channel-switch__btn--pos.channel-switch__btn--active {
+  background: var(--blue);
 }
 
 .orders-summary__totals {
@@ -7236,6 +7329,14 @@ img {
   border: 1px solid var(--gray-200);
   border-radius: 14px;
   padding: 16px;
+}
+
+/* Zebra striping, Ventas only (not Cortes/Devoluciones, which reuse the
+   same .order-card) — a long list of plain white cards back-to-back was
+   hard to tell apart at a glance; keeps it subtle (gray-50, barely off-
+   white) rather than a strong contrast between rows. */
+.orders-list .order-card:nth-child(even) {
+  background: var(--gray-50);
 }
 
 .order-card--cancelled {
