@@ -94,13 +94,17 @@ const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 // Admin-tracked progress for a WhatsApp order — separate from
 // payment_method above, which only gets set once it's confirmed. Also the
 // pre-confirm packaging gate: "Confirmar venta" is disabled until this
-// reaches 'packaging' (see isPackaged below). Confirmar venta always lands
-// on 'delivered' (the sale is being handed over right now); 'missing' and
-// 'pending'/'packaging' are set by hand before that, as packaging progresses.
+// reaches 'packaging' or later (see isPackaged below) — confirming no
+// longer forces this to 'delivered', it stays wherever it already was.
+// Leaving 'pending' for the first time is also when stock gets reserved
+// (see the backend's updateFulfillmentStatus), which is why that stage is
+// now labeled "Pago recibido" rather than just "Pedido pendiente".
 const FULFILLMENT_STATUS_LABELS: Record<FulfillmentStatus, string> = {
   missing: 'Pago faltante',
-  pending: 'Pedido pendiente',
+  pending: 'Pago recibido',
   packaging: 'Empaquetando',
+  ready: 'Paquete listo',
+  shipped: 'Enviado',
   delivered: 'Entregado',
 }
 
@@ -660,14 +664,39 @@ function OrderCard({
     setEditing(true)
   }
 
-  // Stock is only actually deducted once the sale is confirmed (see
-  // confirmOrder) — this is just an early heads-up so the admin isn't
-  // surprised by a "stock insuficiente" rejection only at that point.
+  // Once stock is reserved (fulfillment_status left 'missing'), editing can
+  // trigger a real stock adjustment instead of being free — warn before
+  // opening the same edit table used for a still-unreserved pending order.
+  async function startEditWithStockWarning() {
+    if ((order.fulfillment_status ?? 'missing') !== 'missing') {
+      const ok = await confirmDialog({
+        title: 'Editar venta',
+        message:
+          'Esta venta ya tiene su stock descontado. Si cambias prendas o cantidades, el stock se ajustará solo según la diferencia.',
+        confirmLabel: 'Editar',
+      })
+      if (!ok) return
+    }
+    startEdit()
+  }
+
+  // Stock is reserved the moment this order's fulfillment_status first
+  // leaves 'missing' (see the backend's updateFulfillmentStatus) — once
+  // that's happened, the live stock below already excludes whatever THIS
+  // order itself is holding, so originallyReservedQty adds it back. Before
+  // that point (still 'missing'), nothing's deducted yet and this is just
+  // an early heads-up so the admin isn't surprised by a "stock
+  // insuficiente" rejection later.
+  function originallyReservedQty(variantId: number | null | undefined): number {
+    if (variantId == null || (order.fulfillment_status ?? 'missing') === 'missing') return 0
+    return order.items.filter((i) => i.variant_id === variantId).reduce((sum, i) => sum + i.quantity, 0)
+  }
+
   function stockForVariant(variantId: number | null | undefined): number | undefined {
     if (variantId == null || !products) return undefined
     for (const p of products) {
       const v = p.variants.find((v) => v.id === variantId)
-      if (v) return v.stock
+      if (v) return v.stock + originallyReservedQty(variantId)
     }
     return undefined
   }
@@ -765,29 +794,6 @@ function OrderCard({
     }
   }
 
-  // Shown right under that same error, only when it's specifically the
-  // "Stock insuficiente — pide X, hay Y" one confirmOrder's own stock check
-  // just blocked (a second pedido racing the first one for the last few
-  // units, say) — passes that exact message straight through as the
-  // cancellation reason, so the customer's own tracking page shows
-  // precisely why instead of a bare "Cancelado".
-  async function handleCancelForStock() {
-    const ok = await confirmDialog({
-      title: '¿Cancelar este pedido por falta de stock?',
-      message: 'El cliente verá este motivo en el seguimiento de su pedido. No afecta el stock (nunca se había descontado).',
-      confirmLabel: 'Cancelar pedido',
-      danger: true,
-    })
-    if (!ok) return
-    try {
-      await api.cancelOrder(order.id, error ?? 'Sin stock disponible')
-      onChanged()
-      toast('Pedido cancelado por falta de stock')
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Error al cancelar', 'error')
-    }
-  }
-
   async function handleSavePhone() {
     setSavingPhone(true)
     try {
@@ -819,7 +825,7 @@ function OrderCard({
   async function handleCancelSale() {
     const ok = await confirmDialog({
       title: '¿Cancelar esta venta?',
-      message: 'Se marcará como cancelada. No afecta el stock.',
+      message: 'Se marcará como cancelada. Si ya se había reservado stock para este pedido, se libera automáticamente.',
       confirmLabel: 'Cancelar venta',
       danger: true,
     })
@@ -855,7 +861,7 @@ function OrderCard({
   }
 
   const isPending = order.status === 'pending'
-  const isPackaged = order.fulfillment_status === 'packaging' || order.fulfillment_status === 'delivered'
+  const isPackaged = ['packaging', 'ready', 'shipped', 'delivered'].includes(order.fulfillment_status ?? '')
   const itemGroups = groupItemsByPackage(order.items)
   const showGroupLabels = itemGroups.length > 1 || itemGroups[0]?.label !== 'Individual'
 
@@ -906,10 +912,12 @@ function OrderCard({
   const statusClass = showsReturnStatus ? 'returned' : order.status
   const statusLabel = showsReturnStatus ? returnStatusLabel : STATUS_LABELS[order.status]
 
-  // Only a still-pending order can have a "no longer has stock" line — see
-  // itemLineTotal's own comment on why a confirmed sale never gets this.
+  // Only a pending order that hasn't reserved its own stock yet can have a
+  // "no longer has stock" line — once stock is reserved (fulfillment_status
+  // left 'missing'), the live stock number already excludes what this order
+  // itself is holding, so it's not "out of stock" for this order's purposes.
   const outOfStockVariantIds = new Set<number>()
-  if (order.status === 'pending') {
+  if (order.status === 'pending' && (order.fulfillment_status ?? 'missing') === 'missing') {
     for (const item of order.items) {
       if (item.variant_id != null && stockForVariant(item.variant_id) === 0) outOfStockVariantIds.add(item.variant_id)
     }
@@ -1039,7 +1047,7 @@ function OrderCard({
             </span>
           )}
           {order.payment_method && <span className="tag">{PAYMENT_METHOD_LABELS[order.payment_method]}</span>}
-          {order.source === 'whatsapp' && (
+          {order.source === 'whatsapp' && order.status !== 'cancelled' && (
             <select
               className={`fulfillment-status-select fulfillment-status-select--${order.fulfillment_status ?? 'missing'}`}
               value={order.fulfillment_status ?? 'missing'}
@@ -1175,23 +1183,6 @@ function OrderCard({
           )}
 
           {error && <p className="form-error">{error}</p>}
-          {error?.startsWith('Stock insuficiente') && (
-            <div className="order-card__actions">
-              <button
-                type="button"
-                className="btn btn--accent btn--sm"
-                onClick={() => {
-                  setShowPaymentPicker(false)
-                  startEdit()
-                }}
-              >
-                Quitar del pedido y confirmar el resto
-              </button>
-              <button type="button" className="btn btn--ghost btn--sm" onClick={handleCancelForStock}>
-                Cancelar todo el pedido (sin stock)
-              </button>
-            </div>
-          )}
 
           {isPending && !showPaymentPicker && (
             <div className="order-card__actions">
@@ -1204,7 +1195,7 @@ function OrderCard({
               >
                 Confirmar venta
               </button>
-              <button type="button" className="btn btn--ghost btn--sm" onClick={startEdit}>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={startEditWithStockWarning}>
                 Editar venta
               </button>
               <button type="button" className="btn btn--ghost btn--sm" onClick={handleCancelSale}>
@@ -1277,6 +1268,15 @@ function OrderCard({
 
           {order.status === 'confirmed' && (
             <div className="order-card__actions">
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={startEditWithStockWarning}
+                disabled={hasReturn || hasExchange}
+                title={hasReturn || hasExchange ? 'Esta venta ya tiene una devolución/cambio registrado' : undefined}
+              >
+                Editar venta
+              </button>
               <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowReturnModal(true)}>
                 Devolución / Cambio
               </button>
@@ -1416,7 +1416,15 @@ function OrderCard({
           {error && <p className="form-error">{error}</p>}
 
           <div className="form-actions">
-            <button type="button" className="btn btn--ghost" onClick={() => setEditing(false)} disabled={saving}>
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={() => {
+                setEditing(false)
+                setError(null)
+              }}
+              disabled={saving}
+            >
               Cancelar
             </button>
             <button type="button" className="btn btn--accent" onClick={handleSave} disabled={saving}>

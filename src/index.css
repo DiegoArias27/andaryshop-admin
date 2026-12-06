@@ -12,6 +12,7 @@
   --amber: #b45f06;
   --blue: #2563eb;
   --pink: #db2777;
+  --purple: #7c3aed;
 
   --font-heading: 'Poppins', system-ui, 'Segoe UI', Roboto, sans-serif;
   --font-body: 'Poppins', system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -1674,6 +1675,16 @@ img {
 .fulfillment-status-select--packaging {
   background: rgba(37, 99, 235, 0.12);
   color: var(--blue);
+}
+
+.fulfillment-status-select--ready {
+  background: rgba(219, 39, 119, 0.12);
+  color: var(--pink);
+}
+
+.fulfillment-status-select--shipped {
+  background: rgba(124, 58, 237, 0.12);
+  color: var(--purple);
 }
 
 .fulfillment-status-select--delivered {

@@ -684,7 +684,7 @@ export interface Order {
 }
 
 export type PaymentMethod = 'cash' | 'debit' | 'credit' | 'transfer'
-export type FulfillmentStatus = 'missing' | 'pending' | 'packaging' | 'delivered'
+export type FulfillmentStatus = 'missing' | 'pending' | 'packaging' | 'ready' | 'shipped' | 'delivered'
 
 export interface OrderItemInput {
   productId?: number | null
