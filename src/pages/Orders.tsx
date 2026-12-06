@@ -37,6 +37,7 @@ import {
   CopyIcon,
   EditIcon,
   GiftIcon,
+  GoogleIcon,
   LayersIcon,
   PackageIcon,
   PhoneIcon,
@@ -371,6 +372,40 @@ function itemLineTotal(item: OrderItem, outOfStock: Set<number> = new Set()): nu
   if (item.is_gift) return 0
   if (item.variant_id != null && outOfStock.has(item.variant_id)) return 0
   return Math.max(0, Number(item.unit_price) - Number(item.discount_amount)) * item.quantity
+}
+
+/** Groups an order's items by product category ("Playeras", "Sudaderas"…)
+ * so the piece count can say what it's actually counting — "4 playeras x
+ * $349 c/u" instead of just "4 piezas" — both for the always-visible total
+ * breakdown and the collapsed items toggle. The per-unit price is an
+ * average across the group (itemLineTotal already nets out discounts and
+ * zeroes out gifts/out-of-stock lines), since a category can mix a couple
+ * of different prices — close enough for a summary line, the exact price
+ * per line is still in the expanded detail. */
+function categoryBreakdown(
+  items: OrderItem[],
+  products: Product[] | null,
+  outOfStock: Set<number> = new Set()
+): { label: string; qty: number; avgUnitPrice: number }[] {
+  const categoryByProductId = new Map<number, string>()
+  if (products) {
+    for (const p of products) {
+      if (p.category_name) categoryByProductId.set(p.id, p.category_name)
+    }
+  }
+  const groups = new Map<string, { qty: number; total: number }>()
+  for (const item of items) {
+    const label = (item.product_id != null && categoryByProductId.get(item.product_id)) || 'Prendas'
+    const g = groups.get(label) ?? { qty: 0, total: 0 }
+    g.qty += item.quantity
+    g.total += itemLineTotal(item, outOfStock)
+    groups.set(label, g)
+  }
+  return Array.from(groups.entries()).map(([label, g]) => ({
+    label: label.toLowerCase(),
+    qty: g.qty,
+    avgUnitPrice: g.qty > 0 ? g.total / g.qty : 0,
+  }))
 }
 
 function orderTotal(order: Order, outOfStock: Set<number> = new Set()): number {
@@ -769,7 +804,8 @@ function OrderCard({
 
   const grossTotal = orderTotal(order, outOfStockVariantIds)
   const netTotal = netOrderTotal(order, returns, outOfStockVariantIds)
-  const totalPieces = order.items.reduce((sum, item) => sum + item.quantity, 0)
+  const pieceGroups = categoryBreakdown(order.items, products, outOfStockVariantIds)
+  const pieceGroupsSummary = pieceGroups.map((g) => `${g.qty} ${g.label}`).join(', ')
   const netAdjustment = returns.reduce((sum, r) => sum + returnNetDiff(r), 0)
   // Whichever way it went (money owed to the store or back to the
   // customer), name it plainly instead of just showing a smaller number.
@@ -790,8 +826,8 @@ function OrderCard({
           <span className="tag order-card__source-tag">{SOURCE_LABELS[order.source]}</span>
           {order.customer_name ? (
             <span className="order-card__phone order-card__phone--inline">
-              <span className="tag tag--account">Cuenta</span>
-              <span>
+              <span className="tag tag--account">
+                <GoogleIcon width={13} height={13} />
                 {order.customer_name}
                 {order.customer_phone ? ` · ${order.customer_phone}` : ''}
               </span>
@@ -822,8 +858,7 @@ function OrderCard({
                 </>
               ) : order.guest_name ? (
                 <>
-                  <span className="tag tag--guest">Invitado</span>
-                  <span>{order.guest_name}</span>
+                  <span className="tag tag--guest">{order.guest_name}</span>
                   <button type="button" className="icon-btn icon-btn--ghost" onClick={() => setEditingName(true)} aria-label="Editar nombre">
                     <EditIcon width={14} height={14} />
                   </button>
@@ -918,9 +953,11 @@ function OrderCard({
           )}
         </div>
         <div className="order-card__total">
-          <span className="order-card__total-pieces">
-            {totalPieces} {totalPieces === 1 ? 'pieza' : 'piezas'}
-          </span>
+          {pieceGroups.map((g) => (
+            <span key={g.label} className="order-card__total-pieces">
+              {g.qty} {g.label} x {formatPrice(g.avgUnitPrice)} c/u
+            </span>
+          ))}
           {netTotal !== grossTotal && <span className="order-card__total-original">{formatPrice(grossTotal)}</span>}
           {formatPrice(netTotal)}
         </div>
@@ -934,9 +971,7 @@ function OrderCard({
             onClick={() => setItemsOpen((v) => !v)}
             aria-expanded={itemsOpen}
           >
-            <span>
-              {totalPieces} {totalPieces === 1 ? 'prenda' : 'prendas'}
-            </span>
+            <span>{pieceGroupsSummary}</span>
             <ChevronRightIcon
               width={14}
               height={14}

@@ -1634,15 +1634,20 @@ img {
 
 /* Lets the admin tell apart a guest checkout (no account, just a name
    typed in at order time) from an order placed by a real registered
-   customer — both sit inline in order-card__header next to the payment
-   method / WhatsApp source tags, which use the plain gray .tag look, so
-   .tag--guest needs its own color here to not blend in with those. */
+   customer — the customer's own name sits right inside the chip, colored
+   this way instead of a generic "Invitado"/"Cuenta" label, and both sit
+   inline in order-card__header next to the payment method / WhatsApp
+   source tags, which use the plain gray .tag look, so they need their own
+   color here to not blend in with those. */
 .tag--guest {
   background: rgba(219, 39, 119, 0.12);
   color: var(--pink);
 }
 
 .tag--account {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   background: rgba(37, 99, 235, 0.12);
   color: var(--blue);
 }
