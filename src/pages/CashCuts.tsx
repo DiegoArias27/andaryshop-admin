@@ -1,16 +1,49 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
-import type { CashCutSettings, CashCutSettingsUpdate, CashCutsResponse } from '../api/types'
+import type { CashCutByPaymentMethod, CashCutSettings, CashCutSettingsUpdate, CashCutsResponse, PaymentMethod } from '../api/types'
 import { formatPrice } from '../utils/currency'
 import { startOfWeek, addDays, toDateStr } from '../utils/dates'
 import { useToast } from '../hooks/useToast'
 import { useConfirm } from '../hooks/useConfirm'
 import CardListSkeleton from '../components/CardListSkeleton'
 import ToggleSwitch from '../components/ToggleSwitch'
-import { ArrowLeftIcon, ArrowRightIcon, CartIcon, CheckIcon, ScissorsIcon, WhatsappIcon } from '../components/icons'
+import { ArrowLeftIcon, ArrowRightIcon, CardIcon, CartIcon, CashIcon, CheckIcon, ScissorsIcon, TransferIcon, WhatsappIcon } from '../components/icons'
 
 const WEEKDAY_LABELS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
+
+const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  cash: 'Efectivo',
+  debit: 'Débito',
+  credit: 'Crédito',
+  transfer: 'Transferencia',
+}
+
+const PAYMENT_METHOD_ICONS: Record<PaymentMethod, ReactNode> = {
+  cash: <CashIcon width={13} height={13} />,
+  debit: <CardIcon width={13} height={13} />,
+  credit: <CardIcon width={13} height={13} />,
+  transfer: <TransferIcon width={13} height={13} />,
+}
+
+/** Same row style as the by-source breakdown (WhatsApp/Mostrador), one tag
+ * per forma de pago instead of per channel — only the methods actually
+ * used in this period show up, so a cash-only day doesn't drag along three
+ * empty "0 · $0.00 MXN" entries. */
+function PaymentMethodBreakdown({ data, className }: { data: CashCutByPaymentMethod; className: string }) {
+  const methods = (Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).filter((m) => data[m].salesCount > 0)
+  if (methods.length === 0) return null
+  return (
+    <div className={className}>
+      {methods.map((method) => (
+        <span key={method}>
+          {PAYMENT_METHOD_ICONS[method]} {PAYMENT_METHOD_LABELS[method]}: {data[method].salesCount} ·{' '}
+          {formatPrice(data[method].totalAmount)}
+        </span>
+      ))}
+    </div>
+  )
+}
 
 /** Mirrors the backend scheduler's own slot math (see
  * backend/src/jobs/cashCutScheduler.js) — purely for display, so the admin
@@ -200,6 +233,7 @@ export default function CashCuts() {
                 {formatPrice(data.pending.bySource.pos.totalAmount)}
               </span>
             </div>
+            <PaymentMethodBreakdown data={data.pending.byPaymentMethod} className="cash-cut-pending__by-source" />
           </div>
           <div className="cash-cut-pending__actions">
             <button
@@ -279,6 +313,9 @@ export default function CashCuts() {
                   {formatPrice(cut.by_source.pos.totalAmount)}
                 </span>
               </div>
+            )}
+            {cut.by_payment_method && (
+              <PaymentMethodBreakdown data={cut.by_payment_method} className="cash-cut-card__by-source" />
             )}
             <div className="order-card__actions">
               <Link

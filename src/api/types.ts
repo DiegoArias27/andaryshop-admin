@@ -781,9 +781,17 @@ export interface CashCutSourceBreakdown {
   totalAmount: number
 }
 
+export interface CashCutPaymentBreakdown {
+  salesCount: number
+  totalAmount: number
+}
+
+export type CashCutByPaymentMethod = Record<PaymentMethod, CashCutPaymentBreakdown>
+
 /** A "corte de caja" — closes out every confirmed sale (WhatsApp and
  * mostrador alike) since the previous cut, which then becomes this one's
- * period_from. by_source breaks the same totals down by channel. */
+ * period_from. by_source breaks the same totals down by channel,
+ * by_payment_method by forma de pago (efectivo/débito/crédito/transferencia). */
 export interface CashCut {
   id: number
   period_from: string
@@ -792,6 +800,7 @@ export interface CashCut {
   items_sold: number
   total_amount: string
   by_source: { whatsapp: CashCutSourceBreakdown; pos: CashCutSourceBreakdown } | null
+  by_payment_method: CashCutByPaymentMethod | null
   admin_email: string | null
   created_at: string
 }
@@ -857,6 +866,7 @@ export interface CashCutsResponse {
     itemsSold: number
     totalAmount: number
     bySource: { whatsapp: CashCutSourceBreakdown; pos: CashCutSourceBreakdown }
+    byPaymentMethod: CashCutByPaymentMethod
   }
 }
 

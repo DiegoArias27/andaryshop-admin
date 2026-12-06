@@ -16,7 +16,7 @@ import type {
   ProductVariant,
   ReturnRecord,
 } from '../api/types'
-import { formatPrice } from '../utils/currency'
+import { formatNumber, formatPrice } from '../utils/currency'
 import { QUICK_RANGE_LABELS, computeQuickRange, type QuickRange } from '../utils/dateRanges'
 import { useToast } from '../hooks/useToast'
 import { useConfirm } from '../hooks/useConfirm'
@@ -164,7 +164,7 @@ function StatSummaryCard({
     >
       <span className="sales-stats__card-icon">{icon}</span>
       <h3>{label}</h3>
-      <p className="sales-stats__count">{count}</p>
+      <p className="sales-stats__count">{formatNumber(count)}</p>
       {topLabel && <p className="sales-stats__top">Top: {topLabel}</p>}
     </button>
   )
@@ -307,8 +307,8 @@ function StatTable({
                   onClick={canExpand ? () => setExpandedKey((k) => (k === row.key ? null : row.key)) : undefined}
                 >
                   <td data-label={firstColumnLabel} className="admin-table__cell--title">{row.label}</td>
-                  <td data-label="Vendidos">{row.quantity}</td>
-                  <td data-label="Regalos">{row.gifts ?? '—'}</td>
+                  <td data-label="Vendidos">{formatNumber(row.quantity)}</td>
+                  <td data-label="Regalos">{row.gifts != null ? formatNumber(row.gifts) : '—'}</td>
                   {hasDrilldown && (
                     <td>
                       {canExpand && (
@@ -915,6 +915,7 @@ function OrderCard({
   const netTotal = netOrderTotal(order, returns, outOfStockVariantIds)
   const pieceGroups = categoryBreakdown(order.items, products, outOfStockVariantIds)
   const pieceGroupsSummary = pieceGroups.map((g) => `${g.qty} ${g.label}`).join(', ')
+  const orderGiftCount = order.items.filter((i) => i.is_gift).reduce((sum, i) => sum + i.quantity, 0)
   const netAdjustment = returns.reduce((sum, r) => sum + returnNetDiff(r), 0)
   // Whichever way it went (money owed to the store or back to the
   // customer), name it plainly instead of just showing a smaller number.
@@ -1082,7 +1083,14 @@ function OrderCard({
             onClick={() => setItemsOpen((v) => !v)}
             aria-expanded={itemsOpen}
           >
-            <span>{pieceGroupsSummary}</span>
+            <span className="order-card__items-summary">
+              {pieceGroupsSummary}
+              {orderGiftCount > 0 && (
+                <span className="order-card__gift-count">
+                  <GiftIcon width={12} height={12} /> {orderGiftCount}
+                </span>
+              )}
+            </span>
             <ChevronRightIcon
               width={14}
               height={14}
@@ -1668,6 +1676,14 @@ export default function Orders() {
   const giftProducts = data
     ? [...data.summary.byProduct].filter((p) => p.gifts > 0).sort((a, b) => b.gifts - a.gifts)
     : []
+  // The summary card's big number is "how many were actually sold/given",
+  // never "how many different products" — that's what soldProducts.length
+  // etc. used to show, which read as the sales being much smaller than
+  // they really were (e.g. "20" for 20 DIFFERENT products that between
+  // them sold 200 pieces).
+  const topUnitsSold = topProducts.reduce((sum, p) => sum + p.quantity, 0)
+  const totalUnitsSold = soldProducts.reduce((sum, p) => sum + p.quantity, 0)
+  const totalGiftsCount = giftProducts.reduce((sum, p) => sum + p.gifts, 0)
   const exchangeCount = rangeReturns.filter((r) => r.type === 'exchange').length
   const returnCount = rangeReturns.filter((r) => r.type === 'return').length
   const visibleOrders = data?.orders ?? []
@@ -1840,7 +1856,7 @@ export default function Orders() {
           {topProducts.length > 0 && (
             <StatSummaryCard
               label="Más vendidos"
-              count={topProducts.length}
+              count={topUnitsSold}
               topLabel={topProducts[0]?.productName}
               active={statView === 'top'}
               onClick={() => toggleStatView('top')}
@@ -1851,7 +1867,7 @@ export default function Orders() {
           {soldProducts.length > 0 && (
             <StatSummaryCard
               label="Todos los productos vendidos"
-              count={soldProducts.length}
+              count={totalUnitsSold}
               topLabel={soldProducts[0]?.productName}
               active={statView === 'all'}
               onClick={() => toggleStatView('all')}
@@ -1884,7 +1900,7 @@ export default function Orders() {
           {giftProducts.length > 0 && (
             <StatSummaryCard
               label="Regalos"
-              count={giftProducts.length}
+              count={totalGiftsCount}
               topLabel={giftProducts[0]?.productName}
               active={statView === 'gifts'}
               onClick={() => toggleStatView('gifts')}
@@ -1929,7 +1945,7 @@ export default function Orders() {
             className={`status-stats__item status-stats__item--total ${status === '' ? 'status-stats__item--active' : ''}`}
             onClick={() => setStatus('')}
           >
-            <strong>{data.summary.totalCount}</strong>
+            <strong>{formatNumber(data.summary.totalCount)}</strong>
             <span>Todas</span>
           </button>
           <button
@@ -1939,7 +1955,7 @@ export default function Orders() {
             disabled={source === 'pos'}
             title={source === 'pos' ? 'No aplica en mostrador' : undefined}
           >
-            <strong>{data.summary.pendingCount}</strong>
+            <strong>{formatNumber(data.summary.pendingCount)}</strong>
             <span>Pendientes</span>
           </button>
           <button
@@ -1947,7 +1963,7 @@ export default function Orders() {
             className={`status-stats__item status-stats__item--confirmed ${status === 'confirmed' ? 'status-stats__item--active' : ''}`}
             onClick={() => setStatus((s) => (s === 'confirmed' ? '' : 'confirmed'))}
           >
-            <strong>{data.summary.confirmedCount}</strong>
+            <strong>{formatNumber(data.summary.confirmedCount)}</strong>
             <span>Confirmadas</span>
           </button>
           <button
@@ -1955,15 +1971,15 @@ export default function Orders() {
             className={`status-stats__item status-stats__item--cancelled ${status === 'cancelled' ? 'status-stats__item--active' : ''}`}
             onClick={() => setStatus((s) => (s === 'cancelled' ? '' : 'cancelled'))}
           >
-            <strong>{data.summary.cancelledCount}</strong>
+            <strong>{formatNumber(data.summary.cancelledCount)}</strong>
             <span>Canceladas</span>
           </button>
           <Link to="/devoluciones" className="status-stats__item status-stats__item--exchange">
-            <strong>{exchangeCount}</strong>
+            <strong>{formatNumber(exchangeCount)}</strong>
             <span>Cambios</span>
           </Link>
           <Link to="/devoluciones" className="status-stats__item status-stats__item--returned">
-            <strong>{returnCount}</strong>
+            <strong>{formatNumber(returnCount)}</strong>
             <span>Devoluciones</span>
           </Link>
         </div>

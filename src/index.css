@@ -7296,6 +7296,7 @@ img {
 .cash-cut-pending__by-source,
 .cash-cut-card__by-source {
   display: flex;
+  flex-wrap: wrap;
   gap: 16px;
   margin-top: 6px;
   font-size: 16px;
@@ -7701,6 +7702,24 @@ img {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  background: rgba(180, 95, 6, 0.12);
+  color: var(--amber);
+}
+
+.order-card__items-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.order-card__gift-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
   background: rgba(180, 95, 6, 0.12);
   color: var(--amber);
 }

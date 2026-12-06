@@ -5,7 +5,7 @@ import type { Category, Product } from '../api/types'
 import { useAppSettings } from '../hooks/useAppSettings'
 import ImageLightbox, { type LightboxImage } from '../components/ImageLightbox'
 import { productGallery } from '../utils/productGallery'
-import { formatPrice } from '../utils/currency'
+import { formatNumber, formatPrice } from '../utils/currency'
 import CardListSkeleton from '../components/CardListSkeleton'
 import { PackageIcon, WarningIcon, NoStockIcon, LayersIcon, CartIcon, CashIcon, CloseIcon } from '../components/icons'
 import { STATE_KEY, NO_BRAND_VALUE, type PersistedListState } from './ProductsList'
@@ -379,29 +379,29 @@ export default function Dashboard() {
           <div className="dashboard-kpis">
             <button type="button" className="dashboard-kpi" onClick={() => goToProducts({})}>
               <PackageIcon className="dashboard-kpi__icon" style={{ color: 'var(--blue)' }} />
-              <span className="dashboard-kpi__value">{activeProducts.length}</span>
+              <span className="dashboard-kpi__value">{formatNumber(activeProducts.length)}</span>
               <span className="dashboard-kpi__label">Productos activos</span>
             </button>
             <button type="button" className="dashboard-kpi" onClick={() => goToProducts({})}>
               <LayersIcon className="dashboard-kpi__icon" style={{ color: 'var(--green)' }} />
-              <span className="dashboard-kpi__value">{totalStockUnits}</span>
+              <span className="dashboard-kpi__value">{formatNumber(totalStockUnits)}</span>
               <span className="dashboard-kpi__label">Unidades en stock</span>
             </button>
             {lowStockEnabled && (
               <button type="button" className="dashboard-kpi" onClick={() => goToProducts({ onlyLowStock: true })}>
                 <WarningIcon className="dashboard-kpi__icon" style={{ color: 'var(--amber)' }} />
-                <span className="dashboard-kpi__value">{lowStockCount}</span>
+                <span className="dashboard-kpi__value">{formatNumber(lowStockCount)}</span>
                 <span className="dashboard-kpi__label">Con bajo stock</span>
               </button>
             )}
             <button type="button" className="dashboard-kpi" onClick={() => goToProducts({ onlyOutOfStock: true })}>
               <NoStockIcon className="dashboard-kpi__icon" style={{ color: 'var(--red)' }} />
-              <span className="dashboard-kpi__value">{outOfStockCount}</span>
+              <span className="dashboard-kpi__value">{formatNumber(outOfStockCount)}</span>
               <span className="dashboard-kpi__label">Agotados</span>
             </button>
             <div className="dashboard-kpi">
               <CartIcon className="dashboard-kpi__icon" style={{ color: 'var(--pink)' }} />
-              <span className="dashboard-kpi__value">{allTimeStats ? allTimeStats.itemsSold : '—'}</span>
+              <span className="dashboard-kpi__value">{allTimeStats ? formatNumber(allTimeStats.itemsSold) : '—'}</span>
               <span className="dashboard-kpi__label">Productos vendidos</span>
             </div>
             <div className="dashboard-kpi">
@@ -429,7 +429,7 @@ export default function Dashboard() {
             )}
             <RankedBarList
               items={stockByBrand}
-              valueLabel={(v) => `${v} u.`}
+              valueLabel={(v) => `${formatNumber(v)} u.`}
               emptyMessage="Aún no hay productos activos con stock en esta categoría."
               lowStockThreshold={lowStockThreshold}
               lowStockEnabled={lowStockEnabled}
@@ -462,7 +462,7 @@ export default function Dashboard() {
               )}
               <RankedBarList
                 items={soldByBrand}
-                valueLabel={(v) => `${v} vendidas`}
+                valueLabel={(v) => `${formatNumber(v)} vendidas`}
                 emptyMessage="Aún no hay ventas confirmadas."
               />
             </div>
@@ -471,7 +471,7 @@ export default function Dashboard() {
               <h2>Modelo más vendido</h2>
               <RankedBarList
                 items={topModels}
-                valueLabel={(v) => `${v} vendidas`}
+                valueLabel={(v) => `${formatNumber(v)} vendidas`}
                 onViewImage={setViewerImages}
                 emptyMessage="Aún no hay ventas confirmadas."
               />
