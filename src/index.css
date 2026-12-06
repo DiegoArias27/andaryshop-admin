@@ -7491,17 +7491,18 @@ img {
   letter-spacing: 0.4px;
 }
 
-/* Same colors as the Canal filter's active state (channel-switch__btn),
-   so a sale's own WhatsApp/Mostrador chip reads consistently with the
-   filter that found it. */
+/* Exact same solid-color look as the Canal filter's active state
+   (channel-switch__btn--active + --whatsapp/--pos), not just the same
+   hue as a light tint — so a sale's own WhatsApp/Mostrador chip reads as
+   literally the same pill as the filter that found it. */
 .order-card__source-tag--whatsapp {
-  background: rgba(26, 157, 77, 0.12);
-  color: var(--green);
+  background: var(--green);
+  color: var(--white);
 }
 
 .order-card__source-tag--pos {
-  background: rgba(37, 99, 235, 0.12);
-  color: var(--blue);
+  background: var(--blue);
+  color: var(--white);
 }
 
 .order-card__date {
