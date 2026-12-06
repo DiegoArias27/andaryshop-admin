@@ -226,6 +226,13 @@ img {
   justify-content: center;
   cursor: pointer;
   box-shadow: 0 8px 24px rgba(13, 13, 13, 0.3);
+  /* Forces its own compositor layer — without this, iOS Safari's dynamic
+     address/tab bar animating during a scroll drags "fixed" elements along
+     with the page for a frame or two instead of keeping them pinned to the
+     viewport, which reads as the button floating up toward the middle of
+     the screen mid-scroll before it settles back at the bottom. */
+  transform: translateZ(0);
+  will-change: transform;
 }
 
 .back-to-top svg {
@@ -1607,6 +1614,20 @@ img {
   background: rgba(180, 95, 6, 0.12);
   color: var(--amber);
   margin-left: 6px;
+}
+
+/* Lets the admin tell apart a guest checkout (no account, just a name
+   typed in at order time) from an order placed by a real registered
+   customer — same two spots (order-card__header's inline name, and
+   order-card__customer below it) just didn't say which was which. */
+.tag--guest {
+  background: var(--gray-100);
+  color: var(--gray-600);
+}
+
+.tag--account {
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--blue);
 }
 
 .fulfillment-status-select {
@@ -6495,7 +6516,6 @@ img {
   position: fixed;
   left: calc(50% - 130px);
   bottom: 20px;
-  transform: translateX(-50%);
   z-index: 40;
   width: 50px;
   height: 50px;
@@ -6505,6 +6525,12 @@ img {
   border-radius: 999px;
   cursor: pointer;
   box-shadow: 0 10px 30px rgba(13, 13, 13, 0.3);
+  /* translateZ(0) forces its own compositor layer — without it, iOS
+     Safari's dynamic toolbar animating during a scroll drags "fixed"
+     elements along with the page for a frame or two, which reads as the
+     button floating up toward the middle of the screen mid-scroll. */
+  transform: translateX(-50%) translateZ(0);
+  will-change: transform;
 }
 
 .orders-search-panel {
@@ -6942,7 +6968,6 @@ img {
     position: fixed;
     left: 50%;
     bottom: 20px;
-    transform: translateX(-50%);
     z-index: 40;
     background: var(--black);
     color: var(--white);
@@ -6954,6 +6979,12 @@ img {
     font-family: inherit;
     cursor: pointer;
     box-shadow: 0 10px 30px rgba(13, 13, 13, 0.3);
+    /* translateZ(0) forces its own compositor layer — without it, iOS
+       Safari's dynamic toolbar animating during a scroll drags "fixed"
+       elements along with the page for a frame or two, which reads as the
+       button floating up toward the middle of the screen mid-scroll. */
+    transform: translateX(-50%) translateZ(0);
+    will-change: transform;
   }
 
   .sales-stats__mobile-fab svg {

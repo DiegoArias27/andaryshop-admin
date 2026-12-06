@@ -789,7 +789,8 @@ function OrderCard({
                 </>
               ) : order.guest_name ? (
                 <>
-                  <span>🙂 {order.guest_name}</span>
+                  <span className="tag tag--guest">Invitado</span>
+                  <span>{order.guest_name}</span>
                   <button type="button" className="icon-btn icon-btn--ghost" onClick={() => setEditingName(true)} aria-label="Editar nombre">
                     <EditIcon width={14} height={14} />
                   </button>
@@ -877,7 +878,8 @@ function OrderCard({
 
       {(order.customer_name || order.customer_phone) && (
         <p className="order-card__customer">
-          {order.customer_name ?? 'Cliente'} {order.customer_phone ? `· ${order.customer_phone}` : ''}
+          <span className="tag tag--account">Cuenta</span> {order.customer_name ?? 'Cliente'}{' '}
+          {order.customer_phone ? `· ${order.customer_phone}` : ''}
         </p>
       )}
 
