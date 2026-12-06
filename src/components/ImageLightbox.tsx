@@ -96,6 +96,13 @@ export default function ImageLightbox({
         </div>
 
         {hasMultiple && (
+          <span className="image-lightbox__counter">
+            {index + 1} / {images.length}
+            {current.label ? ` · ${current.label}` : ''}
+          </span>
+        )}
+
+        {hasMultiple && (
           <div className="image-lightbox__thumbs">
             {images.map((img, i) => (
               <img
@@ -110,13 +117,6 @@ export default function ImageLightbox({
           </div>
         )}
       </div>
-
-      {hasMultiple && (
-        <span className="image-viewer-overlay__counter">
-          {index + 1} / {images.length}
-          {current.label ? ` · ${current.label}` : ''}
-        </span>
-      )}
     </div>,
     document.body
   )

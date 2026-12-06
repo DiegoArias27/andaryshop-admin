@@ -6240,6 +6240,25 @@ img {
   justify-content: center;
 }
 
+/* Sits in the stage's own flex-column flow, right above the thumbs row —
+   .image-viewer-overlay__counter (still used as-is by GalleryManager's
+   own simpler viewer, which has no thumbs row to collide with) is
+   position:fixed at a constant spot near the bottom of the screen, which
+   used to overlap this lightbox's thumbnail row once a garment name made
+   the text wide/tall enough. */
+.image-lightbox__counter {
+  flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  background: rgba(255, 255, 255, 0.12);
+  padding: 5px 12px;
+  border-radius: 999px;
+  text-align: center;
+  max-width: 100%;
+}
+
 .image-lightbox__thumbs {
   display: flex;
   gap: 8px;
@@ -7333,10 +7352,10 @@ img {
 
 /* Zebra striping, Ventas only (not Cortes/Devoluciones, which reuse the
    same .order-card) — a long list of plain white cards back-to-back was
-   hard to tell apart at a glance; keeps it subtle (gray-50, barely off-
-   white) rather than a strong contrast between rows. */
+   hard to tell apart at a glance. gray-100 (not the barely-there gray-50)
+   so the alternating rows actually read at a glance. */
 .orders-list .order-card:nth-child(even) {
-  background: var(--gray-50);
+  background: var(--gray-100);
 }
 
 .order-card--cancelled {
@@ -7470,6 +7489,19 @@ img {
   font-size: 16px;
   text-transform: uppercase;
   letter-spacing: 0.4px;
+}
+
+/* Same colors as the Canal filter's active state (channel-switch__btn),
+   so a sale's own WhatsApp/Mostrador chip reads consistently with the
+   filter that found it. */
+.order-card__source-tag--whatsapp {
+  background: rgba(26, 157, 77, 0.12);
+  color: var(--green);
+}
+
+.order-card__source-tag--pos {
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--blue);
 }
 
 .order-card__date {

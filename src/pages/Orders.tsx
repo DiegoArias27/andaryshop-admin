@@ -932,7 +932,9 @@ function OrderCard({
       <div className="order-card__header">
         <div>
           <span className={`order-status order-status--${statusClass}`}>{statusLabel}</span>
-          <span className="tag order-card__source-tag">{SOURCE_LABELS[order.source]}</span>
+          <span className={`tag order-card__source-tag order-card__source-tag--${order.source}`}>
+            {SOURCE_LABELS[order.source]}
+          </span>
           {order.customer_name ? (
             <span className="order-card__phone order-card__phone--inline">
               <span className="tag tag--account">
