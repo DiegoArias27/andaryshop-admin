@@ -1618,11 +1618,12 @@ img {
 
 /* Lets the admin tell apart a guest checkout (no account, just a name
    typed in at order time) from an order placed by a real registered
-   customer — same two spots (order-card__header's inline name, and
-   order-card__customer below it) just didn't say which was which. */
+   customer — both sit inline in order-card__header next to the payment
+   method / WhatsApp source tags, which use the plain gray .tag look, so
+   .tag--guest needs its own color here to not blend in with those. */
 .tag--guest {
-  background: var(--gray-100);
-  color: var(--gray-600);
+  background: rgba(219, 39, 119, 0.12);
+  color: var(--pink);
 }
 
 .tag--account {

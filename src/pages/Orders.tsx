@@ -763,7 +763,15 @@ function OrderCard({
         <div>
           <span className={`order-status order-status--${statusClass}`}>{statusLabel}</span>
           <span className="tag order-card__source-tag">{SOURCE_LABELS[order.source]}</span>
-          {!order.customer_name && (
+          {order.customer_name ? (
+            <span className="order-card__phone order-card__phone--inline">
+              <span className="tag tag--account">Cuenta</span>
+              <span>
+                {order.customer_name}
+                {order.customer_phone ? ` · ${order.customer_phone}` : ''}
+              </span>
+            </span>
+          ) : (
             <span className="order-card__phone order-card__phone--inline">
               {editingName ? (
                 <>
@@ -875,13 +883,6 @@ function OrderCard({
           {formatPrice(netTotal)}
         </div>
       </div>
-
-      {(order.customer_name || order.customer_phone) && (
-        <p className="order-card__customer">
-          <span className="tag tag--account">Cuenta</span> {order.customer_name ?? 'Cliente'}{' '}
-          {order.customer_phone ? `· ${order.customer_phone}` : ''}
-        </p>
-      )}
 
       {!editing ? (
         <>
