@@ -960,7 +960,12 @@ export default function StockLookup() {
     }
   }
 
-  const changeDue = Number(cashReceived) - saleTotal
+  // Rounded to the cent before comparing — saleTotal can come out as
+  // something like 1900.0199999998 after a chain of floating-point
+  // multiplications/discounts, which would read as "short" by a fraction of
+  // a cent even when the cashier typed the exact total, permanently
+  // disabling the confirm button with no visible reason why.
+  const changeDue = Math.round((Number(cashReceived) - saleTotal) * 100) / 100
   const cashCoversTotal = paymentMethod !== 'cash' || (cashReceived !== '' && changeDue >= 0)
 
   return (
