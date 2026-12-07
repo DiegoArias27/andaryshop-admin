@@ -11,6 +11,7 @@ import {
   CloseIcon,
   FlameIcon,
   NoStockIcon,
+  PackageIcon,
   PercentIcon,
   SearchIcon,
   ShirtIcon,
@@ -105,6 +106,7 @@ export interface PersistedListState {
   onlyDiscounted: boolean
   onlyLowStock: boolean
   onlyOutOfStock: boolean
+  onlyInStock: boolean
 }
 
 // Read once (not per field) so every field's initial useState reads a
@@ -164,6 +166,7 @@ export default function ProductsList() {
   const [onlyDiscounted, setOnlyDiscounted] = useState(initialState.onlyDiscounted ?? false)
   const [onlyLowStock, setOnlyLowStock] = useState(initialState.onlyLowStock ?? false)
   const [onlyOutOfStock, setOnlyOutOfStock] = useState(initialState.onlyOutOfStock ?? false)
+  const [onlyInStock, setOnlyInStock] = useState(initialState.onlyInStock ?? false)
   const [viewerImages, setViewerImages] = useState<LightboxImage[] | null>(null)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [page, setPage] = useState(initialState.page ?? 1)
@@ -220,6 +223,7 @@ export default function ProductsList() {
         onlyDiscounted,
         onlyLowStock,
         onlyOutOfStock,
+        onlyInStock,
       }
       sessionStorage.setItem(STATE_KEY, JSON.stringify(toSave))
     } catch {
@@ -239,6 +243,7 @@ export default function ProductsList() {
     onlyDiscounted,
     onlyLowStock,
     onlyOutOfStock,
+    onlyInStock,
   ])
 
   // Gated on !loading — the skeleton shown while loading is a different
@@ -490,6 +495,7 @@ export default function ProductsList() {
         if (!(stock > 0 && stock <= lowStockThreshold)) return false
       }
       if (onlyOutOfStock && totalStockOf(p) !== 0) return false
+      if (onlyInStock && totalStockOf(p) <= 0) return false
       if (!term) return true
       const haystack = [p.name, p.brand_name ?? '', ...p.variants.map((v) => v.barcode)].join(' ').toLowerCase()
       return haystack.includes(term)
@@ -507,6 +513,7 @@ export default function ProductsList() {
     onlyDiscounted,
     onlyLowStock,
     onlyOutOfStock,
+    onlyInStock,
     lowStockThreshold,
   ])
 
@@ -590,7 +597,8 @@ export default function ProductsList() {
     onlyBestseller ||
     onlyDiscounted ||
     onlyLowStock ||
-    onlyOutOfStock
+    onlyOutOfStock ||
+    onlyInStock
 
   function handleClearFilters() {
     setSearch('')
@@ -604,6 +612,7 @@ export default function ProductsList() {
     setOnlyDiscounted(false)
     setOnlyLowStock(false)
     setOnlyOutOfStock(false)
+    setOnlyInStock(false)
     setPage(1)
   }
 
@@ -644,6 +653,9 @@ export default function ProductsList() {
   }
   if (onlyOutOfStock) {
     activeFilterChips.push({ key: 'outofstock', label: 'Agotados', onClear: () => toggleBooleanFilter(setOnlyOutOfStock) })
+  }
+  if (onlyInStock) {
+    activeFilterChips.push({ key: 'instock', label: 'Con stock', onClear: () => toggleBooleanFilter(setOnlyInStock) })
   }
   if (neckTypeFilter) {
     activeFilterChips.push({
@@ -802,6 +814,15 @@ export default function ProductsList() {
                 {onlyOutOfStock ? <CheckSquareIcon width={16} height={16} /> : <SquareIcon width={16} height={16} />}
                 <NoStockIcon width={14} height={14} fill="currentColor" style={{ color: 'var(--red)' }} />
                 <span>Agotados</span>
+              </button>
+              <button
+                type="button"
+                className={`filter-check-pill ${onlyInStock ? 'filter-check-pill--active' : ''}`}
+                onClick={() => toggleBooleanFilter(setOnlyInStock)}
+              >
+                {onlyInStock ? <CheckSquareIcon width={16} height={16} /> : <SquareIcon width={16} height={16} />}
+                <PackageIcon width={14} height={14} style={{ color: 'var(--green)' }} />
+                <span>Con stock</span>
               </button>
               {showNeckTypeFilter && (
                 <>

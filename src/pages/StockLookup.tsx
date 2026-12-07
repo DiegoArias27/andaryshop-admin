@@ -538,6 +538,15 @@ export default function StockLookup() {
           if (!normalizedQuery) return true
           return p.name.toLowerCase().includes(normalizedQuery)
         })
+        // Stable sort (agotados al final) so a sale search doesn't fill its
+        // top 25 with pieces nobody can actually buy right now — Reabastecer
+        // keeps the raw order since there finding depleted stock is the point.
+        .sort((a, b) => {
+          if (restockMode) return 0
+          const aOut = a.variants.every((v) => v.stock <= 0) ? 1 : 0
+          const bOut = b.variants.every((v) => v.stock <= 0) ? 1 : 0
+          return aOut - bOut
+        })
         .slice(0, 25)
     : []
 
