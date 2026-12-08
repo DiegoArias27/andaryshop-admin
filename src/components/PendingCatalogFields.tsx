@@ -1,4 +1,5 @@
 import type { Brand, Category } from '../api/types'
+import ColorPicker from './ColorPicker'
 
 /** The categoría/marca/nombre/talla/color fields shared by "Vender sin
  * catalogar" (StockLookup.tsx) and "Editar venta" in Pendientes de catálogo
@@ -21,6 +22,8 @@ export default function PendingCatalogFields({
   onSizeChange,
   colorName,
   onColorNameChange,
+  colorHex,
+  onColorHexChange,
   nameAutoFocus,
 }: {
   categories: Category[]
@@ -37,8 +40,11 @@ export default function PendingCatalogFields({
   onSizeChange: (size: string) => void
   colorName: string
   onColorNameChange: (colorName: string) => void
+  colorHex: string
+  onColorHexChange: (colorHex: string) => void
   nameAutoFocus?: boolean
 }) {
+  const matchesKnownColor = colorOptions.some((c) => c.name === colorName)
   return (
     <>
       <label className="form-field">
@@ -89,12 +95,26 @@ export default function PendingCatalogFields({
       <label className="form-field" style={{ marginTop: 12 }}>
         Color
         <div className="scanner-search__filters">
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <ColorPicker value={colorHex || '#888888'} onChange={onColorHexChange} />
+            <input
+              type="text"
+              placeholder="Color nuevo…"
+              value={!matchesKnownColor ? colorName : ''}
+              onChange={(e) => onColorNameChange(e.target.value)}
+              style={{ width: 120 }}
+            />
+          </span>
           {colorOptions.map((c) => (
             <button
               key={c.name}
               type="button"
               className={`chip-filter ${colorName === c.name ? 'chip-filter--active' : ''}`}
-              onClick={() => onColorNameChange(colorName === c.name ? '' : c.name)}
+              onClick={() => {
+                const deselecting = colorName === c.name
+                onColorNameChange(deselecting ? '' : c.name)
+                onColorHexChange(deselecting ? '' : c.hex)
+              }}
             >
               <span className="color-dot" style={{ backgroundColor: c.hex }} />
               {c.name}

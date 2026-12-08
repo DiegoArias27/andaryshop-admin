@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Brand, Category, PendingCatalogItem, Product, ProductVariant } from '../api/types'
@@ -122,6 +122,7 @@ export default function PendingCatalog() {
           item={editingItem}
           categories={categories}
           brands={brands}
+          products={products}
           sizeOptions={sizeOptions}
           colorOptions={colorOptions}
           onClose={() => setEditingItem(null)}
@@ -158,6 +159,7 @@ function EditPendingCatalogModal({
   item,
   categories,
   brands,
+  products,
   sizeOptions,
   colorOptions,
   onClose,
@@ -166,6 +168,7 @@ function EditPendingCatalogModal({
   item: PendingCatalogItem
   categories: Category[]
   brands: Brand[]
+  products: Product[] | null
   sizeOptions: string[]
   colorOptions: { hex: string; name: string }[]
   onClose: () => void
@@ -176,8 +179,31 @@ function EditPendingCatalogModal({
   const [brandId, setBrandId] = useState(item.brand_id != null ? String(item.brand_id) : '')
   const [size, setSize] = useState(item.size ?? '')
   const [colorName, setColorName] = useState(item.color_name ?? '')
+  const [colorHex, setColorHex] = useState(() => colorOptions.find((c) => c.name === item.color_name)?.hex ?? '')
   const [saving, setSaving] = useState(false)
   const { toast } = useToast()
+
+  // Igual que en "Vender sin catalogar": al cambiar categoría/marca el
+  // nombre se vuelve a derivar, mientras siga igual al último valor que
+  // este mismo efecto puso (si el admin ya lo editó a mano, se respeta).
+  // No corre en el montaje inicial — solo ante un cambio real de
+  // categoría/marca — para no pisar el nombre ya guardado al abrir el modal.
+  const lastAutofillRef = useRef({ name: item.product_name, categoryId, brandId })
+  useEffect(() => {
+    const prev = lastAutofillRef.current
+    if (categoryId === prev.categoryId && brandId === prev.brandId) return
+    if (!categoryId) return
+    const category = categories.find((c) => String(c.id) === categoryId)
+    if (!category) return
+    const brand = brandId ? brands.find((b) => String(b.id) === brandId) : null
+
+    const sameCategory = (products ?? []).filter((p) => p.category_id === category.id).sort((a, b) => b.id - a.id)
+    const exactMatch = brand == null ? undefined : sameCategory.find((p) => p.brand_id === brand.id)
+    const nameValue = brand == null ? category.name : exactMatch ? exactMatch.name : `${category.name} ${brand.name}`
+
+    setName((current) => (current === '' || current === prev.name ? nameValue : current))
+    lastAutofillRef.current = { name: nameValue, categoryId, brandId }
+  }, [categoryId, brandId, products, categories, brands])
 
   function handleSubmit() {
     const category = categories.find((c) => String(c.id) === categoryId)
@@ -219,6 +245,8 @@ function EditPendingCatalogModal({
         onSizeChange={setSize}
         colorName={colorName}
         onColorNameChange={setColorName}
+        colorHex={colorHex}
+        onColorHexChange={setColorHex}
       />
       <div className="form-actions" style={{ marginTop: 16 }}>
         <button type="button" className="btn btn--ghost" onClick={onClose} disabled={saving}>

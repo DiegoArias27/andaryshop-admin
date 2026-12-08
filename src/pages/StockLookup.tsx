@@ -146,6 +146,7 @@ export default function StockLookup() {
   const [pcPrice, setPcPrice] = useState('')
   const [pcSize, setPcSize] = useState('')
   const [pcColor, setPcColor] = useState('')
+  const [pcColorHex, setPcColorHex] = useState('')
   const [pcQty, setPcQty] = useState('1')
   const cartRef = useRef<HTMLDivElement>(null)
   const { toast } = useToast()
@@ -461,6 +462,7 @@ export default function StockLookup() {
     setPcPrice('')
     setPcSize('')
     setPcColor('')
+    setPcColorHex('')
     setPcQty('1')
   }
 
@@ -474,7 +476,6 @@ export default function StockLookup() {
       return
     }
     const brand = brands.find((b) => String(b.id) === pcBrandId)
-    const colorMatch = colorOptions.find((c) => c.name === pcColor.trim())
     addLineToSale(
       {
         key: `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -483,7 +484,7 @@ export default function StockLookup() {
         name: pcName.trim(),
         size: pcSize.trim(),
         colorName: pcColor.trim(),
-        colorHex: colorMatch?.hex ?? null,
+        colorHex: pcColorHex || null,
         image: null,
         unitPrice: price,
         isPendingCatalog: true,
@@ -1877,6 +1878,8 @@ export default function StockLookup() {
               onSizeChange={setPcSize}
               colorName={pcColor}
               onColorNameChange={setPcColor}
+              colorHex={pcColorHex}
+              onColorHexChange={setPcColorHex}
             />
             <div className="form-grid" style={{ marginTop: 12 }}>
               <label className="form-field">
