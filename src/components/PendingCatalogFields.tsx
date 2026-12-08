@@ -1,5 +1,4 @@
 import type { Brand, Category } from '../api/types'
-import ColorPicker from './ColorPicker'
 
 /** The categoría/marca/nombre/talla/color fields shared by "Vender sin
  * catalogar" (StockLookup.tsx) and "Editar venta" in Pendientes de catálogo
@@ -96,7 +95,19 @@ export default function PendingCatalogFields({
         Color
         <div className="scanner-search__filters">
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <ColorPicker value={colorHex || '#888888'} onChange={onColorHexChange} />
+            <span style={{ position: 'relative', display: 'inline-flex', width: 24, height: 24 }}>
+              <span
+                className="color-dot"
+                style={{ backgroundColor: colorHex || '#cccccc', width: 24, height: 24, margin: 0, pointerEvents: 'none' }}
+              />
+              <input
+                type="color"
+                value={colorHex || '#888888'}
+                onChange={(e) => onColorHexChange(e.target.value)}
+                title="Elegir un color nuevo"
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', border: 'none', padding: 0 }}
+              />
+            </span>
             <input
               type="text"
               placeholder="Color nuevo…"
