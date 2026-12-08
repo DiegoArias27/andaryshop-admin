@@ -36,6 +36,7 @@ import type {
   OrdersResponse,
   PackagesTile,
   PackagesTileInput,
+  PendingCatalogItem,
   PosSaleInput,
   ReturnCreateInput,
   ReturnRecord,
@@ -345,6 +346,13 @@ export const api = {
   cancelConfirmedOrder: (id: number, password: string) =>
     request<Order>(`/orders/${id}/cancel-confirmed`, { method: 'POST', body: JSON.stringify({ password }) }),
   createPosSale: (data: PosSaleInput) => request<Order>('/orders/pos', { method: 'POST', body: JSON.stringify(data) }),
+  getPendingCatalogItems: () => request<PendingCatalogItem[]>('/orders/pending-catalog-items'),
+  linkPendingCatalogItem: (itemId: number, variantId: number) =>
+    request<PendingCatalogItem>(`/orders/items/${itemId}/link`, { method: 'PATCH', body: JSON.stringify({ variantId }) }),
+  updatePendingCatalogItem: (
+    itemId: number,
+    data: { name: string; categoryId: number; categoryName: string; brandId: number | null; brandName: string | null; size: string | null; colorName: string | null }
+  ) => request<PendingCatalogItem>(`/orders/items/${itemId}`, { method: 'PATCH', body: JSON.stringify(data) }),
 
   getCashCuts: (params: { from?: string; to?: string } = {}) => {
     const query = new URLSearchParams()

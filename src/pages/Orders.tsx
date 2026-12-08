@@ -1150,6 +1150,18 @@ function OrderCard({
                       {item.variant_id != null && outOfStockVariantIds.has(item.variant_id) && (
                         <span className="tag tag--outofstock">Sin stock</span>
                       )}
+                      {!!item.is_pending_catalog && (
+                        <span
+                          className="tag tag--muted"
+                          title={
+                            item.variant_id == null
+                              ? 'Vendida antes de dar de alta el producto — pendiente de vincular en Pendientes de catálogo'
+                              : 'Vendida antes de dar de alta el producto — ya vinculada'
+                          }
+                        >
+                          {item.variant_id == null ? 'Sin catalogar' : 'Vinculado'}
+                        </span>
+                      )}
                     </span>
                     <span className="order-card__item-qty">x{item.quantity}</span>
                     <span className="order-card__item-price">

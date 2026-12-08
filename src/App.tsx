@@ -21,6 +21,7 @@ import StockLookup from './pages/StockLookup'
 import Orders from './pages/Orders'
 import Customers from './pages/Customers'
 import Returns from './pages/Returns'
+import PendingCatalog from './pages/PendingCatalog'
 import CashCuts from './pages/CashCuts'
 import RestockHistory from './pages/RestockHistory'
 import Settings from './pages/Settings'
@@ -81,6 +82,7 @@ function AppRoutes() {
         <Route path="/cortes" element={<CashCuts />} />
         <Route path="/mayoreo" element={<Wholesale />} />
         <Route path="/stock" element={<StockLookup />} />
+        <Route path="/pendientes-catalogo" element={<PendingCatalog />} />
         <Route path="/reabastecimientos" element={<RestockHistory />} />
         <Route path="/configuracion" element={<Settings />} />
         <Route path="/notificaciones" element={<NotificationsHistory />} />

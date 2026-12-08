@@ -5,7 +5,7 @@ import { productGallery } from '../utils/productGallery'
 import Modal from '../components/Modal'
 import NumberField from '../components/NumberField'
 import { api } from '../api/client'
-import type { Collection, Customer, NeckType, PaymentMethod, Product, ProductVariant, VariantByBarcode, WholesaleTier } from '../api/types'
+import type { Brand, Category, Collection, Customer, NeckType, PaymentMethod, Product, ProductVariant, VariantByBarcode, WholesaleTier } from '../api/types'
 import type { SaleLine } from '../context/pos-session-context'
 import { usePosSession } from '../hooks/usePosSession'
 import {
@@ -26,6 +26,7 @@ import {
   SettingsIcon,
   ShirtIcon,
   StarIcon,
+  TagIcon,
   TransferIcon,
   TrashIcon,
   UploadCloudIcon,
@@ -133,6 +134,18 @@ export default function StockLookup() {
   // method 'cash', to compute the change owed back before the sale is
   // actually submitted.
   const [cashReceived, setCashReceived] = useState('')
+  // "Vender sin catalogar" — mercancía vendida antes de darla de alta (ver
+  // PendingCatalog.tsx para el paso de vincularla después).
+  const [categories, setCategories] = useState<Category[]>([])
+  const [brands, setBrands] = useState<Brand[]>([])
+  const [showPendingCatalogModal, setShowPendingCatalogModal] = useState(false)
+  const [pcCategoryId, setPcCategoryId] = useState('')
+  const [pcBrandId, setPcBrandId] = useState('')
+  const [pcName, setPcName] = useState('')
+  const [pcPrice, setPcPrice] = useState('')
+  const [pcSize, setPcSize] = useState('')
+  const [pcColor, setPcColor] = useState('')
+  const [pcQty, setPcQty] = useState('1')
   const cartRef = useRef<HTMLDivElement>(null)
   const { toast } = useToast()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -151,7 +164,28 @@ export default function StockLookup() {
     reloadProducts()
     api.getCollections().then(setPricingCollections).catch(() => {})
     api.getWholesaleTiers().then(setWholesaleTiers).catch(() => {})
+    // The full catalog, not the category/brandOptions below (those only
+    // derive from allProducts, so a category/brand with zero products
+    // wouldn't show up — "vender sin catalogar" needs the real full list).
+    api.getCategories().then(setCategories).catch(() => {})
+    api.getBrands().then(setBrands).catch(() => {})
   }, [])
+
+  // Autocompletar nombre/precio de "vender sin catalogar" a partir del
+  // producto más reciente que ya exista con esa misma categoría/marca (lo
+  // normal en esta tienda: todas las playeras de una marca se venden al
+  // mismo precio de menudeo) — solo si el cajero no los tecleó ya a mano.
+  useEffect(() => {
+    if (!pcCategoryId) return
+    const catId = Number(pcCategoryId)
+    const brandIdNum = pcBrandId ? Number(pcBrandId) : null
+    const match = allProducts
+      .filter((p) => p.category_id === catId && (brandIdNum == null || p.brand_id === brandIdNum))
+      .sort((a, b) => b.id - a.id)[0]
+    if (!match) return
+    setPcName((prev) => prev || match.name)
+    setPcPrice((prev) => prev || match.price)
+  }, [pcCategoryId, pcBrandId, allProducts])
 
   useEffect(() => {
     if (mode === 'scan') inputRef.current?.focus()
@@ -396,6 +430,50 @@ export default function StockLookup() {
       const key = existingCount > 0 ? `${input.key}-${existingCount}` : input.key
       return [...prev, { ...input, key, quantity: qty, isGift: false, overridePrice: null, discountAmount: 0 }]
     })
+  }
+
+  function resetPendingCatalogForm() {
+    setPcCategoryId('')
+    setPcBrandId('')
+    setPcName('')
+    setPcPrice('')
+    setPcSize('')
+    setPcColor('')
+    setPcQty('1')
+  }
+
+  function handleAddPendingCatalogLine(e: FormEvent) {
+    e.preventDefault()
+    const category = categories.find((c) => String(c.id) === pcCategoryId)
+    const price = Number(pcPrice)
+    const qty = Math.max(1, Math.trunc(Number(pcQty)) || 1)
+    if (!pcName.trim() || !category || !pcSize.trim() || !pcColor.trim() || !(price > 0)) {
+      toast('Faltan datos: nombre, categoría, talla, color y precio son obligatorios.', 'error')
+      return
+    }
+    const brand = brands.find((b) => String(b.id) === pcBrandId)
+    addLineToSale(
+      {
+        key: `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        productId: null,
+        variantId: null,
+        name: pcName.trim(),
+        size: pcSize.trim(),
+        colorName: pcColor.trim(),
+        colorHex: null,
+        image: null,
+        unitPrice: price,
+        isPendingCatalog: true,
+        categoryId: category.id,
+        categoryName: category.name,
+        brandId: brand?.id ?? null,
+        brandName: brand?.name ?? null,
+      },
+      qty
+    )
+    toast(`Se agregó ${qty} × ${pcName.trim()} (sin catalogar) a la venta`)
+    setShowPendingCatalogModal(false)
+    resetPendingCatalogForm()
   }
 
   function handlePrintLabels() {
@@ -946,6 +1024,11 @@ export default function StockLookup() {
             collectionName: priced.collectionName,
             discountAmount: l.discountAmount,
             isGift: l.isGift,
+            isPendingCatalog: l.isPendingCatalog,
+            categoryId: l.categoryId,
+            categoryName: l.categoryName,
+            brandId: l.brandId,
+            brandName: l.brandName,
           }
         }),
         notes: saleNotes.trim() || null,
@@ -1014,6 +1097,13 @@ export default function StockLookup() {
             <UploadCloudIcon /> Reabastecer
           </button>
         </div>
+        <button
+          type="button"
+          className="scanner-mode-toggle__btn scanner-mode-toggle__btn--switch"
+          onClick={() => setShowPendingCatalogModal(true)}
+        >
+          <TagIcon /> Vender sin catalogar
+        </button>
       </div>
 
       <div className="pos-lookup-row">
@@ -1449,6 +1539,11 @@ export default function StockLookup() {
                         {priced.collectionName}
                       </span>
                     )}
+                    {line.isPendingCatalog && (
+                      <span className="tag tag--muted" title="Esta línea no resta stock de ningún producto — vincúlala después desde Pendientes de catálogo">
+                        Sin catalogar
+                      </span>
+                    )}
                   </div>
                   <div className="pos-cart__item-qty">
                     <button type="button" onClick={() => updateLineQty(line.key, line.quantity - 1)} aria-label="Restar">
@@ -1728,6 +1823,101 @@ export default function StockLookup() {
               {completingSale ? 'Procesando…' : 'Confirmar venta'}
             </button>
           </div>
+        </Modal>
+      )}
+
+      {showPendingCatalogModal && (
+        <Modal
+          title="Vender sin catalogar"
+          onClose={() => {
+            setShowPendingCatalogModal(false)
+            resetPendingCatalogForm()
+          }}
+          maxWidth={420}
+        >
+          <form onSubmit={handleAddPendingCatalogLine}>
+            <p className="page-block__hint" style={{ marginBottom: 12 }}>
+              Para mercancía que ya llegó y se vendió antes de darla de alta — después se vincula a su producto real desde "Pendientes de catálogo".
+            </p>
+            <label className="form-field">
+              Categoría
+              <select value={pcCategoryId} onChange={(e) => setPcCategoryId(e.target.value)} required autoFocus>
+                <option value="">Selecciona una categoría…</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="form-field" style={{ marginTop: 12 }}>
+              Marca
+              <select value={pcBrandId} onChange={(e) => setPcBrandId(e.target.value)}>
+                <option value="">Sin marca</option>
+                {brands.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="form-field" style={{ marginTop: 12 }}>
+              Nombre
+              <input type="text" value={pcName} onChange={(e) => setPcName(e.target.value)} required />
+            </label>
+            <div className="form-grid" style={{ marginTop: 12 }}>
+              <label className="form-field">
+                Talla
+                <input type="text" value={pcSize} onChange={(e) => setPcSize(e.target.value)} required />
+              </label>
+              <label className="form-field">
+                Color
+                <input type="text" value={pcColor} onChange={(e) => setPcColor(e.target.value)} required />
+              </label>
+            </div>
+            <div className="form-grid" style={{ marginTop: 12 }}>
+              <label className="form-field">
+                Precio
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  placeholder="$0.00"
+                  value={pcPrice}
+                  onChange={(e) => setPcPrice(e.target.value)}
+                  required
+                />
+              </label>
+              <label className="form-field">
+                Cantidad
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  step="1"
+                  value={pcQty}
+                  onChange={(e) => setPcQty(e.target.value)}
+                  required
+                />
+              </label>
+            </div>
+            <div className="form-actions" style={{ marginTop: 16 }}>
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => {
+                  setShowPendingCatalogModal(false)
+                  resetPendingCatalogForm()
+                }}
+              >
+                Cancelar
+              </button>
+              <button type="submit" className="btn btn--accent">
+                Agregar a la venta
+              </button>
+            </div>
+          </form>
         </Modal>
       )}
 

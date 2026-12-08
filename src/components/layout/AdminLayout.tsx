@@ -26,6 +26,7 @@ import {
   TagIcon,
   UploadCloudIcon,
   UsersIcon,
+  WarningIcon,
 } from '../icons'
 
 const navGroups = [
@@ -45,6 +46,7 @@ const navGroups = [
     items: [
       { to: '/stock', label: 'Punto de venta', icon: <CartIcon style={{ color: 'var(--green)' }} /> },
       { to: '/pedidos', label: 'Ventas', icon: <HistoryIcon style={{ color: 'var(--blue)' }} /> },
+      { to: '/pendientes-catalogo', label: 'Pendientes de catálogo', icon: <WarningIcon style={{ color: 'var(--amber)' }} /> },
       { to: '/cortes', label: 'Cortes', icon: <ScissorsIcon style={{ color: 'var(--red)' }} /> },
       { to: '/devoluciones', label: 'Devoluciones', icon: <ReturnIcon style={{ color: 'var(--pink)' }} /> },
       { to: '/reabastecimientos', label: 'Reabastecimiento', icon: <UploadCloudIcon style={{ color: 'var(--amber)' }} /> },

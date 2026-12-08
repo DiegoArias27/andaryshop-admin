@@ -609,6 +609,13 @@ export interface OrderItem {
   id: number
   order_id: number
   product_id: number | null
+  /** Only set for a "vendí sin catalogar" line (is_pending_catalog) — a
+   * normal line leaves these null since its category/brand are already
+   * derivable from product_id. */
+  category_id: number | null
+  category_name: string | null
+  brand_id: number | null
+  brand_name: string | null
   variant_id: number | null
   product_name: string
   size: string | null
@@ -631,6 +638,11 @@ export interface OrderItem {
   /** Was out of stock when the customer sent it — an availability inquiry,
    * not a confirmed sale yet (can't be confirmed until restocked). */
   is_preorder: number
+  /** Sold before the product existed in the catalog (Punto de venta's
+   * "Vender sin catalogar") — see PendingCatalog.tsx. Stays 1 forever as a
+   * historical marker; "still needs linking" is this AND variant_id null. */
+  is_pending_catalog: number
+  linked_at: string | null
 }
 
 /** One "Enviar pedido por WhatsApp" click, recorded automatically — see
@@ -725,6 +737,14 @@ export interface PosSaleItemInput {
   collectionName?: string | null
   discountAmount?: number
   isGift?: boolean
+  /** "Vender sin catalogar" — merchandise sold before it's a real product.
+   * Never combine with productId/variantId. Needs categoryId/categoryName
+   * to be listed for linking later (see PendingCatalog.tsx). */
+  isPendingCatalog?: boolean
+  categoryId?: number | null
+  categoryName?: string | null
+  brandId?: number | null
+  brandName?: string | null
 }
 
 export interface PosSaleInput {
@@ -899,6 +919,22 @@ export interface SaleLine {
   discountAmount: number
   quantity: number
   isGift: boolean
+  /** "Vender sin catalogar" — see PosSaleItemInput. Undefined/false for
+   * every normal line built from a real product/variant. */
+  isPendingCatalog?: boolean
+  categoryId?: number | null
+  categoryName?: string | null
+  brandId?: number | null
+  brandName?: string | null
+}
+
+/** One "vendí sin catalogar" line still waiting to be connected to a real
+ * product — see PendingCatalog.tsx and
+ * backend/src/controllers/orders.controller.js's getPendingCatalogItems
+ * (a plain `SELECT oi.*, o.created_at AS sold_at`, hence extending OrderItem
+ * rather than repeating its columns). */
+export interface PendingCatalogItem extends OrderItem {
+  sold_at: string
 }
 
 /** Everything that makes up "the sale currently being rung up" — bundled so
