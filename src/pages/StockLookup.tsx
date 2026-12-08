@@ -4,6 +4,7 @@ import ImageLightbox, { type LightboxImage } from '../components/ImageLightbox'
 import { productGallery } from '../utils/productGallery'
 import Modal from '../components/Modal'
 import NumberField from '../components/NumberField'
+import PendingCatalogFields from '../components/PendingCatalogFields'
 import { api } from '../api/client'
 import type { Brand, Category, Collection, Customer, NeckType, PaymentMethod, Product, ProductVariant, VariantByBarcode, WholesaleTier } from '../api/types'
 import type { SaleLine } from '../context/pos-session-context'
@@ -454,7 +455,7 @@ export default function StockLookup() {
   }
 
   function resetPendingCatalogForm() {
-    setPcCategoryId('')
+    setPcCategoryId(categories[0] ? String(categories[0].id) : '')
     setPcBrandId('')
     setPcName('')
     setPcPrice('')
@@ -1122,7 +1123,10 @@ export default function StockLookup() {
         <button
           type="button"
           className="scanner-mode-toggle__btn scanner-mode-toggle__btn--switch"
-          onClick={() => setShowPendingCatalogModal(true)}
+          onClick={() => {
+            if (!pcCategoryId && categories[0]) setPcCategoryId(String(categories[0].id))
+            setShowPendingCatalogModal(true)
+          }}
         >
           <TagIcon /> Vender sin catalogar
         </button>
@@ -1858,67 +1862,22 @@ export default function StockLookup() {
           maxWidth={420}
         >
           <form onSubmit={handleAddPendingCatalogLine}>
-            <label className="form-field">
-              Categoría
-              <div className="scanner-search__filters">
-                {categories.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    className={`chip-filter ${pcCategoryId === String(c.id) ? 'chip-filter--active' : ''}`}
-                    onClick={() => setPcCategoryId((prev) => (prev === String(c.id) ? '' : String(c.id)))}
-                  >
-                    {c.name}
-                  </button>
-                ))}
-              </div>
-            </label>
-            <label className="form-field" style={{ marginTop: 12 }}>
-              Marca
-              <select value={pcBrandId} onChange={(e) => setPcBrandId(e.target.value)}>
-                <option value="">Sin marca</option>
-                {brands.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="form-field" style={{ marginTop: 12 }}>
-              Nombre
-              <input type="text" value={pcName} onChange={(e) => setPcName(e.target.value)} required />
-            </label>
-            <label className="form-field" style={{ marginTop: 12 }}>
-              Talla
-              <div className="scanner-search__filters">
-                {sizeOptions.map((size) => (
-                  <button
-                    key={size}
-                    type="button"
-                    className={`chip-filter ${pcSize === size ? 'chip-filter--active' : ''}`}
-                    onClick={() => setPcSize((prev) => (prev === size ? '' : size))}
-                  >
-                    {size}
-                  </button>
-                ))}
-              </div>
-            </label>
-            <label className="form-field" style={{ marginTop: 12 }}>
-              Color
-              <div className="scanner-search__filters">
-                {colorOptions.map((c) => (
-                  <button
-                    key={c.name}
-                    type="button"
-                    className={`chip-filter ${pcColor === c.name ? 'chip-filter--active' : ''}`}
-                    onClick={() => setPcColor((prev) => (prev === c.name ? '' : c.name))}
-                  >
-                    <span className="color-dot" style={{ backgroundColor: c.hex }} />
-                    {c.name}
-                  </button>
-                ))}
-              </div>
-            </label>
+            <PendingCatalogFields
+              categories={categories}
+              brands={brands}
+              sizeOptions={sizeOptions}
+              colorOptions={colorOptions}
+              categoryId={pcCategoryId}
+              onCategoryIdChange={setPcCategoryId}
+              brandId={pcBrandId}
+              onBrandIdChange={setPcBrandId}
+              name={pcName}
+              onNameChange={setPcName}
+              size={pcSize}
+              onSizeChange={setPcSize}
+              colorName={pcColor}
+              onColorNameChange={setPcColor}
+            />
             <div className="form-grid" style={{ marginTop: 12 }}>
               <label className="form-field">
                 Precio

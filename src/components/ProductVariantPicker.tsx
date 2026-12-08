@@ -19,21 +19,33 @@ export default function ProductVariantPicker({
   onPick,
   onCancel,
   onViewImage,
+  initialCategoryFilter = '',
+  initialBrandFilter = '',
+  initialSizeFilter = '',
+  initialColorFilter = '',
 }: {
   products: Product[] | null
   onPick: (product: Product, variant: ProductVariant) => void
   onCancel: () => void
   onViewImage: (images: LightboxImage[]) => void
+  /** Pre-seeds the filters instead of starting from "todas" — used when
+   * linking a "vendí sin catalogar" line (see PendingCatalog.tsx) to a real
+   * product, so the picker opens already narrowed to what was actually
+   * sold instead of making the admin re-pick every filter by hand. */
+  initialCategoryFilter?: string
+  initialBrandFilter?: string
+  initialSizeFilter?: string
+  initialColorFilter?: string
 }) {
   const settings = useAppSettings()
   const lowStockThreshold = settings?.low_stock_threshold ?? 5
   const lowStockEnabled = settings ? !!settings.low_stock_enabled : true
 
   const [search, setSearch] = useState('')
-  const [categoryFilter, setCategoryFilter] = useState('')
-  const [brandFilter, setBrandFilter] = useState('')
-  const [colorFilter, setColorFilter] = useState('')
-  const [sizeFilter, setSizeFilter] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState(initialCategoryFilter)
+  const [brandFilter, setBrandFilter] = useState(initialBrandFilter)
+  const [colorFilter, setColorFilter] = useState(initialColorFilter)
+  const [sizeFilter, setSizeFilter] = useState(initialSizeFilter)
   const [neckTypeFilter, setNeckTypeFilter] = useState<NeckType | ''>('')
   const [filterNew, setFilterNew] = useState(false)
   const [filterBestseller, setFilterBestseller] = useState(false)

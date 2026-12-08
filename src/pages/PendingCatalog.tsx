@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Brand, Category, PendingCatalogItem, Product, ProductVariant } from '../api/types'
@@ -6,6 +6,7 @@ import { formatPrice } from '../utils/currency'
 import { useToast } from '../hooks/useToast'
 import CardListSkeleton from '../components/CardListSkeleton'
 import Modal from '../components/Modal'
+import PendingCatalogFields from '../components/PendingCatalogFields'
 import ProductVariantPicker from '../components/ProductVariantPicker'
 import ImageLightbox, { type LightboxImage } from '../components/ImageLightbox'
 import { EditIcon, LinkIcon } from '../components/icons'
@@ -37,6 +38,27 @@ export default function PendingCatalog() {
     api.getBrands().then(setBrands).catch(() => {})
     api.getProducts().then(setProducts).catch(() => {})
   }, [])
+
+  // Mismas tallas/colores "que hay en sistema" que Punto de venta usa para
+  // sus chips de "Vender sin catalogar" — ver StockLookup.tsx.
+  const sizeOptions = useMemo(() => {
+    const set = new Set<string>()
+    for (const p of products ?? []) for (const v of p.variants) set.add(v.size)
+    return Array.from(set).sort()
+  }, [products])
+
+  const colorOptions = useMemo(() => {
+    const seen = new Map<string, { hex: string; name: string }>()
+    for (const p of products ?? []) {
+      for (const v of p.variants) {
+        const name = v.color_name.trim()
+        if (!name) continue
+        const key = name.toLowerCase()
+        if (!seen.has(key)) seen.set(key, { hex: v.color_hex, name })
+      }
+    }
+    return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name))
+  }, [products])
 
   function handleLink(variant: ProductVariant) {
     if (!linkingItem) return
@@ -100,6 +122,8 @@ export default function PendingCatalog() {
           item={editingItem}
           categories={categories}
           brands={brands}
+          sizeOptions={sizeOptions}
+          colorOptions={colorOptions}
           onClose={() => setEditingItem(null)}
           onSaved={(updated) => {
             setItems((prev) => prev?.map((i) => (i.id === updated.id ? updated : i)) ?? prev)
@@ -112,6 +136,10 @@ export default function PendingCatalog() {
         <Modal title={`Vincular "${linkingItem.product_name}"`} onClose={() => setLinkingItem(null)} maxWidth={760}>
           <ProductVariantPicker
             products={products}
+            initialCategoryFilter={linkingItem.category_id != null ? String(linkingItem.category_id) : ''}
+            initialBrandFilter={linkingItem.brand_id != null ? String(linkingItem.brand_id) : ''}
+            initialSizeFilter={linkingItem.size ?? ''}
+            initialColorFilter={linkingItem.color_name ?? ''}
             onPick={(_product, variant) => handleLink(variant)}
             onCancel={() => setLinkingItem(null)}
             onViewImage={setViewerImages}
@@ -130,12 +158,16 @@ function EditPendingCatalogModal({
   item,
   categories,
   brands,
+  sizeOptions,
+  colorOptions,
   onClose,
   onSaved,
 }: {
   item: PendingCatalogItem
   categories: Category[]
   brands: Brand[]
+  sizeOptions: string[]
+  colorOptions: { hex: string; name: string }[]
   onClose: () => void
   onSaved: (updated: PendingCatalogItem) => void
 }) {
@@ -172,42 +204,22 @@ function EditPendingCatalogModal({
 
   return (
     <Modal title="Editar venta sin catalogar" onClose={onClose} maxWidth={420}>
-      <label className="form-field">
-        Categoría
-        <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} autoFocus>
-          <option value="">Selecciona una categoría…</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="form-field" style={{ marginTop: 12 }}>
-        Marca
-        <select value={brandId} onChange={(e) => setBrandId(e.target.value)}>
-          <option value="">Sin marca</option>
-          {brands.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="form-field" style={{ marginTop: 12 }}>
-        Nombre
-        <input type="text" value={name} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <div className="form-grid" style={{ marginTop: 12 }}>
-        <label className="form-field">
-          Talla
-          <input type="text" value={size} onChange={(e) => setSize(e.target.value)} />
-        </label>
-        <label className="form-field">
-          Color
-          <input type="text" value={colorName} onChange={(e) => setColorName(e.target.value)} />
-        </label>
-      </div>
+      <PendingCatalogFields
+        categories={categories}
+        brands={brands}
+        sizeOptions={sizeOptions}
+        colorOptions={colorOptions}
+        categoryId={categoryId}
+        onCategoryIdChange={setCategoryId}
+        brandId={brandId}
+        onBrandIdChange={setBrandId}
+        name={name}
+        onNameChange={setName}
+        size={size}
+        onSizeChange={setSize}
+        colorName={colorName}
+        onColorNameChange={setColorName}
+      />
       <div className="form-actions" style={{ marginTop: 16 }}>
         <button type="button" className="btn btn--ghost" onClick={onClose} disabled={saving}>
           Cancelar
