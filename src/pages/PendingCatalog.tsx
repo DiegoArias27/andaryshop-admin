@@ -96,8 +96,6 @@ export default function PendingCatalog() {
                 <div className="order-card__item-thumb" />
                 <span className="order-card__item-info">
                   {item.product_name}
-                  {item.category_name && ` — ${item.category_name}`}
-                  {item.brand_name && `, ${item.brand_name}`}
                   {item.size && ` — Talla ${item.size}`}
                   {item.color_name && `, ${item.color_name}`}
                 </span>
