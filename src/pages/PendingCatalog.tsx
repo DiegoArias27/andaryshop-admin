@@ -4,12 +4,13 @@ import { api } from '../api/client'
 import type { Brand, Category, PendingCatalogItem, Product, ProductVariant } from '../api/types'
 import { formatPrice } from '../utils/currency'
 import { useToast } from '../hooks/useToast'
+import { useConfirm } from '../hooks/useConfirm'
 import CardListSkeleton from '../components/CardListSkeleton'
 import Modal from '../components/Modal'
 import PendingCatalogFields from '../components/PendingCatalogFields'
 import ProductVariantPicker from '../components/ProductVariantPicker'
 import ImageLightbox, { type LightboxImage } from '../components/ImageLightbox'
-import { EditIcon, LinkIcon } from '../components/icons'
+import { EditIcon, LinkIcon, UnlinkIcon } from '../components/icons'
 
 /** A line sold from Punto de venta's "Vender sin catalogar" before the
  * garment existed as a real product — see StockLookup.tsx. Lives here until
@@ -24,6 +25,7 @@ export default function PendingCatalog() {
   const [linkingItem, setLinkingItem] = useState<PendingCatalogItem | null>(null)
   const [viewerImages, setViewerImages] = useState<LightboxImage[] | null>(null)
   const { toast } = useToast()
+  const confirm = useConfirm()
 
   function load() {
     api
@@ -72,6 +74,22 @@ export default function PendingCatalog() {
       .catch((err) => toast(err instanceof Error ? err.message : 'Error al vincular', 'error'))
   }
 
+  async function handleMarkUnique(item: PendingCatalogItem) {
+    const ok = await confirm({
+      title: `¿"${item.product_name}" es una prenda única?`,
+      message: 'No se vinculará a ningún producto y dejará de aparecer en esta lista.',
+      confirmLabel: 'Sí, es única',
+    })
+    if (!ok) return
+    api
+      .markPendingCatalogItemUnique(item.id)
+      .then(() => {
+        setItems((prev) => prev?.filter((i) => i.id !== item.id) ?? prev)
+        toast(`"${item.product_name}" marcado como prenda única`)
+      })
+      .catch((err) => toast(err instanceof Error ? err.message : 'Error al marcar', 'error'))
+  }
+
   return (
     <div className="page-block">
       <h1>Pendientes de catálogo</h1>
@@ -109,6 +127,9 @@ export default function PendingCatalog() {
               </button>
               <button type="button" className="btn btn--accent btn--sm" onClick={() => setLinkingItem(item)}>
                 <LinkIcon width={14} height={14} /> Vincular a producto
+              </button>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => handleMarkUnique(item)}>
+                <UnlinkIcon width={14} height={14} /> Prenda única, no vincular
               </button>
             </div>
           </div>

@@ -349,6 +349,8 @@ export const api = {
   getPendingCatalogItems: () => request<PendingCatalogItem[]>('/orders/pending-catalog-items'),
   linkPendingCatalogItem: (itemId: number, variantId: number) =>
     request<PendingCatalogItem>(`/orders/items/${itemId}/link`, { method: 'PATCH', body: JSON.stringify({ variantId }) }),
+  markPendingCatalogItemUnique: (itemId: number) =>
+    request<PendingCatalogItem>(`/orders/items/${itemId}/mark-unique`, { method: 'PATCH' }),
   updatePendingCatalogItem: (
     itemId: number,
     data: { name: string; categoryId: number; categoryName: string; brandId: number | null; brandName: string | null; size: string | null; colorName: string | null }

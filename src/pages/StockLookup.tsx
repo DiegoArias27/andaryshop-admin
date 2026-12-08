@@ -148,6 +148,7 @@ export default function StockLookup() {
   const [pcColor, setPcColor] = useState('')
   const [pcColorHex, setPcColorHex] = useState('')
   const [pcQty, setPcQty] = useState('1')
+  const [pcUnique, setPcUnique] = useState(false)
   const cartRef = useRef<HTMLDivElement>(null)
   const { toast } = useToast()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -464,6 +465,7 @@ export default function StockLookup() {
     setPcColor('')
     setPcColorHex('')
     setPcQty('1')
+    setPcUnique(false)
   }
 
   function handleAddPendingCatalogLine(e: FormEvent) {
@@ -487,7 +489,7 @@ export default function StockLookup() {
         colorHex: pcColorHex || null,
         image: null,
         unitPrice: price,
-        isPendingCatalog: true,
+        isPendingCatalog: !pcUnique,
         categoryId: category.id,
         categoryName: category.name,
         brandId: brand?.id ?? null,
@@ -495,7 +497,7 @@ export default function StockLookup() {
       },
       qty
     )
-    toast(`Se agregó ${qty} × ${pcName.trim()} (sin catalogar) a la venta`)
+    toast(`Se agregó ${qty} × ${pcName.trim()} (${pcUnique ? 'prenda única' : 'sin catalogar'}) a la venta`)
     setShowPendingCatalogModal(false)
     resetPendingCatalogForm()
   }
@@ -1571,6 +1573,11 @@ export default function StockLookup() {
                         Sin catalogar
                       </span>
                     )}
+                    {!line.isPendingCatalog && line.productId == null && line.variantId == null && (
+                      <span className="tag tag--muted" title="Esta línea no resta stock de ningún producto y no aparece en Pendientes de catálogo">
+                        Prenda única
+                      </span>
+                    )}
                   </div>
                   <div className="pos-cart__item-qty">
                     <button type="button" onClick={() => updateLineQty(line.key, line.quantity - 1)} aria-label="Restar">
@@ -1908,6 +1915,10 @@ export default function StockLookup() {
                 />
               </label>
             </div>
+            <label className="filter-check-pill" style={{ marginTop: 12 }} title="Para una prenda que nunca se va a dar de alta como producto — se cobra igual, pero no aparece en Pendientes de catálogo esperando a vincularse.">
+              <input type="checkbox" checked={pcUnique} onChange={(e) => setPcUnique(e.target.checked)} />
+              <span>Prenda única (no pasa por Pendientes de catálogo)</span>
+            </label>
             <div className="form-actions" style={{ marginTop: 16 }}>
               <button
                 type="button"
