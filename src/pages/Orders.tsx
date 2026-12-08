@@ -822,6 +822,19 @@ function OrderCard({
     }
   }
 
+  // Autoguarda el nombre solo-al-dejar-de-teclear — sin botón "Guardar". Se
+  // compara contra el valor ya guardado para no disparar un PATCH de
+  // más apenas se abre el editor (antes de que el admin teclee nada).
+  useEffect(() => {
+    if (!editingName) return
+    if (nameDraft === (order.guest_name ?? '')) return
+    const timer = setTimeout(() => {
+      handleSaveName()
+    }, 800)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nameDraft, editingName])
+
   async function handleCancelSale() {
     const ok = await confirmDialog({
       title: '¿Cancelar esta venta?',
@@ -966,9 +979,7 @@ function OrderCard({
                     placeholder="Nombre del cliente"
                     autoFocus
                   />
-                  <button type="button" className="btn btn--accent btn--sm" onClick={handleSaveName} disabled={savingName}>
-                    {savingName ? 'Guardando…' : 'Guardar'}
-                  </button>
+                  {savingName && <span className="form-field__note">Guardando…</span>}
                   <button
                     type="button"
                     className="btn btn--ghost btn--sm"

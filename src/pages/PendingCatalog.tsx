@@ -53,11 +53,6 @@ export default function PendingCatalog() {
   return (
     <div className="page-block">
       <h1>Pendientes de catálogo</h1>
-      <p className="page-block__hint">
-        Mercancía vendida en Punto de venta antes de darla de alta ("Vender sin catalogar"). En cuanto el producto
-        exista en el catálogo, vincula aquí la venta a su variante real — no afecta el stock, es solo para que quede
-        en el historial.
-      </p>
 
       {!items && !error && <CardListSkeleton />}
       {error && <p className="state-msg state-msg--error">{error}</p>}

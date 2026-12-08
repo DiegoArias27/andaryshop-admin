@@ -171,10 +171,13 @@ export default function StockLookup() {
     api.getBrands().then(setBrands).catch(() => {})
   }, [])
 
-  // Autocompletar nombre/precio de "vender sin catalogar" a partir del
-  // producto más reciente que ya exista con esa misma categoría/marca (lo
-  // normal en esta tienda: todas las playeras de una marca se venden al
-  // mismo precio de menudeo) — solo si el cajero no los tecleó ya a mano.
+  // Autocompletar nombre/marca/precio de "vender sin catalogar" a partir
+  // del producto más reciente que ya exista con esa misma categoría/marca
+  // (lo normal en esta tienda: todas las playeras de una marca se venden al
+  // mismo precio de menudeo) — solo si el cajero no los tecleó/elegió ya a
+  // mano. Autocompletar también la marca (no solo nombre/precio) evita que
+  // el nombre quede mencionando una marca que el selector de Marca no
+  // refleja — las dos cosas vienen juntas del mismo producto encontrado.
   useEffect(() => {
     if (!pcCategoryId) return
     const catId = Number(pcCategoryId)
@@ -185,6 +188,7 @@ export default function StockLookup() {
     if (!match) return
     setPcName((prev) => prev || match.name)
     setPcPrice((prev) => prev || match.price)
+    setPcBrandId((prev) => prev || (match.brand_id != null ? String(match.brand_id) : ''))
   }, [pcCategoryId, pcBrandId, allProducts])
 
   useEffect(() => {
@@ -452,6 +456,7 @@ export default function StockLookup() {
       return
     }
     const brand = brands.find((b) => String(b.id) === pcBrandId)
+    const colorMatch = colorOptions.find((c) => c.name === pcColor.trim())
     addLineToSale(
       {
         key: `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -460,7 +465,7 @@ export default function StockLookup() {
         name: pcName.trim(),
         size: pcSize.trim(),
         colorName: pcColor.trim(),
-        colorHex: null,
+        colorHex: colorMatch?.hex ?? null,
         image: null,
         unitPrice: price,
         isPendingCatalog: true,
@@ -1836,19 +1841,20 @@ export default function StockLookup() {
           maxWidth={420}
         >
           <form onSubmit={handleAddPendingCatalogLine}>
-            <p className="page-block__hint" style={{ marginBottom: 12 }}>
-              Para mercancía que ya llegó y se vendió antes de darla de alta — después se vincula a su producto real desde "Pendientes de catálogo".
-            </p>
             <label className="form-field">
               Categoría
-              <select value={pcCategoryId} onChange={(e) => setPcCategoryId(e.target.value)} required autoFocus>
-                <option value="">Selecciona una categoría…</option>
+              <div className="scanner-search__filters">
                 {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={`chip-filter ${pcCategoryId === String(c.id) ? 'chip-filter--active' : ''}`}
+                    onClick={() => setPcCategoryId((prev) => (prev === String(c.id) ? '' : String(c.id)))}
+                  >
                     {c.name}
-                  </option>
+                  </button>
                 ))}
-              </select>
+              </div>
             </label>
             <label className="form-field" style={{ marginTop: 12 }}>
               Marca
@@ -1865,16 +1871,37 @@ export default function StockLookup() {
               Nombre
               <input type="text" value={pcName} onChange={(e) => setPcName(e.target.value)} required />
             </label>
-            <div className="form-grid" style={{ marginTop: 12 }}>
-              <label className="form-field">
-                Talla
-                <input type="text" value={pcSize} onChange={(e) => setPcSize(e.target.value)} required />
-              </label>
-              <label className="form-field">
-                Color
-                <input type="text" value={pcColor} onChange={(e) => setPcColor(e.target.value)} required />
-              </label>
-            </div>
+            <label className="form-field" style={{ marginTop: 12 }}>
+              Talla
+              <div className="scanner-search__filters">
+                {sizeOptions.map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    className={`chip-filter ${pcSize === size ? 'chip-filter--active' : ''}`}
+                    onClick={() => setPcSize((prev) => (prev === size ? '' : size))}
+                  >
+                    {size}
+                  </button>
+                ))}
+              </div>
+            </label>
+            <label className="form-field" style={{ marginTop: 12 }}>
+              Color
+              <div className="scanner-search__filters">
+                {colorOptions.map((c) => (
+                  <button
+                    key={c.name}
+                    type="button"
+                    className={`chip-filter ${pcColor === c.name ? 'chip-filter--active' : ''}`}
+                    onClick={() => setPcColor((prev) => (prev === c.name ? '' : c.name))}
+                  >
+                    <span className="color-dot" style={{ backgroundColor: c.hex }} />
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            </label>
             <div className="form-grid" style={{ marginTop: 12 }}>
               <label className="form-field">
                 Precio
