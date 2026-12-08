@@ -171,13 +171,17 @@ export default function StockLookup() {
     api.getBrands().then(setBrands).catch(() => {})
   }, [])
 
-  // Autocompletar nombre/precio de "vender sin catalogar" a partir del
-  // producto más reciente que ya exista con esa misma categoría/marca (lo
-  // normal en esta tienda: todas las playeras de una marca se venden al
-  // mismo precio de menudeo). No toca Marca — se deja en "Sin marca" hasta
-  // que el cajero la elija a mano, para no limitar de entrada la búsqueda a
-  // una sola marca y que cambiar de categoría siga encontrando un match y
-  // actualizando el nombre. Vuelve a autocompletar cada vez que cambia la
+  // Autocompletar nombre/precio de "vender sin catalogar". Sin marca
+  // elegida, el nombre nunca toma el de un producto real (mencionaría una
+  // marca que Marca todavía no tiene seleccionada) — usa solo el nombre de
+  // la categoría. Con marca elegida, usa el producto más reciente que ya
+  // exista con esa categoría+marca si hay uno (lo normal en esta tienda:
+  // todas las playeras de una marca se venden al mismo precio de menudeo);
+  // si todavía no existe ningún producto para esa combinación, construye
+  // "<categoría> <marca>" en vez de dejar el nombre congelado en el valor
+  // de la categoría/marca anterior. El precio sí puede tomarse de cualquier
+  // producto de la categoría (sin marca) — un número no "implica" una marca
+  // como sí lo hace el nombre. Vuelve a recalcular cada vez que cambia la
   // categoría o la marca (no solo la primera vez) — comparando contra lo
   // que ESTE mismo autocompletado puso la vez anterior, no solo contra
   // "vacío", para seguir actualizando mientras el cajero va probando
@@ -186,17 +190,23 @@ export default function StockLookup() {
   const lastPcAutofillRef = useRef({ name: '', price: '' })
   useEffect(() => {
     if (!pcCategoryId) return
-    const catId = Number(pcCategoryId)
-    const brandIdNum = pcBrandId ? Number(pcBrandId) : null
-    const match = allProducts
-      .filter((p) => p.category_id === catId && (brandIdNum == null || p.brand_id === brandIdNum))
-      .sort((a, b) => b.id - a.id)[0]
-    if (!match) return
+    const category = categories.find((c) => String(c.id) === pcCategoryId)
+    if (!category) return
+    const brand = pcBrandId ? brands.find((b) => String(b.id) === pcBrandId) : null
+
+    const sameCategory = allProducts.filter((p) => p.category_id === category.id).sort((a, b) => b.id - a.id)
+    const exactMatch = brand == null ? undefined : sameCategory.find((p) => p.brand_id === brand.id)
+    const priceMatch = exactMatch ?? sameCategory[0]
+
+    const nameValue = brand == null ? category.name : exactMatch ? exactMatch.name : `${category.name} ${brand.name}`
+
     const last = lastPcAutofillRef.current
-    setPcName((prev) => (prev === '' || prev === last.name ? match.name : prev))
-    setPcPrice((prev) => (prev === '' || prev === last.price ? match.price : prev))
-    lastPcAutofillRef.current = { name: match.name, price: match.price }
-  }, [pcCategoryId, pcBrandId, allProducts])
+    setPcName((prev) => (prev === '' || prev === last.name ? nameValue : prev))
+    if (priceMatch) {
+      setPcPrice((prev) => (prev === '' || prev === last.price ? priceMatch.price : prev))
+    }
+    lastPcAutofillRef.current = { name: nameValue, price: priceMatch?.price ?? last.price }
+  }, [pcCategoryId, pcBrandId, allProducts, categories, brands])
 
   useEffect(() => {
     if (mode === 'scan') inputRef.current?.focus()
