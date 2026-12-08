@@ -174,10 +174,13 @@ export default function StockLookup() {
   // Autocompletar nombre/marca/precio de "vender sin catalogar" a partir
   // del producto más reciente que ya exista con esa misma categoría/marca
   // (lo normal en esta tienda: todas las playeras de una marca se venden al
-  // mismo precio de menudeo) — solo si el cajero no los tecleó/elegió ya a
-  // mano. Autocompletar también la marca (no solo nombre/precio) evita que
-  // el nombre quede mencionando una marca que el selector de Marca no
-  // refleja — las dos cosas vienen juntas del mismo producto encontrado.
+  // mismo precio de menudeo). Vuelve a autocompletar cada vez que cambia la
+  // categoría o la marca (no solo la primera vez) — comparando contra lo
+  // que ESTE mismo autocompletado puso la vez anterior, no solo contra
+  // "vacío", para seguir actualizando mientras el cajero va probando
+  // categoría/marca, pero dejar de tocar el campo en cuanto lo edite a mano
+  // (su valor ya no coincide con el último autocompletado).
+  const lastPcAutofillRef = useRef({ name: '', price: '', brandId: '' })
   useEffect(() => {
     if (!pcCategoryId) return
     const catId = Number(pcCategoryId)
@@ -186,9 +189,12 @@ export default function StockLookup() {
       .filter((p) => p.category_id === catId && (brandIdNum == null || p.brand_id === brandIdNum))
       .sort((a, b) => b.id - a.id)[0]
     if (!match) return
-    setPcName((prev) => prev || match.name)
-    setPcPrice((prev) => prev || match.price)
-    setPcBrandId((prev) => prev || (match.brand_id != null ? String(match.brand_id) : ''))
+    const last = lastPcAutofillRef.current
+    const matchBrandId = match.brand_id != null ? String(match.brand_id) : ''
+    setPcName((prev) => (prev === '' || prev === last.name ? match.name : prev))
+    setPcPrice((prev) => (prev === '' || prev === last.price ? match.price : prev))
+    setPcBrandId((prev) => (prev === '' || prev === last.brandId ? matchBrandId : prev))
+    lastPcAutofillRef.current = { name: match.name, price: match.price, brandId: matchBrandId }
   }, [pcCategoryId, pcBrandId, allProducts])
 
   useEffect(() => {

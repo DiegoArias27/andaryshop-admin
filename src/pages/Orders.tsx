@@ -830,7 +830,7 @@ function OrderCard({
     if (nameDraft === (order.guest_name ?? '')) return
     const timer = setTimeout(() => {
       handleSaveName()
-    }, 800)
+    }, 2500)
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nameDraft, editingName])
