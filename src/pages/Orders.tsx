@@ -918,6 +918,16 @@ function OrderCard({
     return null
   }
 
+  // Whether this real line is the one the customer's last self-service edit
+  // added — matched the same way the backend diffed it (product/size/color,
+  // not quantity/price) since two lines here can otherwise share the exact
+  // same name/size/color (each physical piece is its own product row).
+  function wasAddedInLastEdit(item: OrderItem): boolean {
+    return !!order.last_edit_diff_json?.added.some(
+      (a) => a.productId === item.product_id && a.size === item.size && a.colorName === item.color_name
+    )
+  }
+
   const hasReturn = returns.some((r) => r.type === 'return')
   const hasExchange = returns.some((r) => r.type === 'exchange')
   const showsReturnStatus = order.status === 'confirmed' && (hasReturn || hasExchange)
@@ -1173,6 +1183,11 @@ function OrderCard({
                           {item.variant_id == null ? 'Sin catalogar' : 'Vinculado'}
                         </span>
                       )}
+                      {wasAddedInLastEdit(item) && (
+                        <span className="tag tag--muted" title="El cliente agregó esta línea en su última edición">
+                          Agregado
+                        </span>
+                      )}
                     </span>
                     <span className="order-card__item-qty">x{item.quantity}</span>
                     <span className="order-card__item-price">
@@ -1195,6 +1210,30 @@ function OrderCard({
               </ul>
             </div>
           ))}
+          {itemsOpen && !!order.last_edit_diff_json?.removed.length && (
+            <ul className="order-card__items order-card__items--removed">
+              {order.last_edit_diff_json.removed.map((line, i) => (
+                <li key={i} className="order-card__item order-card__item--removed">
+                  {line.image ? (
+                    <div className="order-card__item-thumb">
+                      <img src={line.image} alt="" />
+                    </div>
+                  ) : (
+                    <div className="order-card__item-thumb" />
+                  )}
+                  <span className="order-card__item-info">
+                    {line.name}
+                    {line.size && ` — Talla ${line.size}`}
+                    {line.colorName && `, ${line.colorName}`}
+                    <span className="tag tag--muted" title="El cliente quitó o reemplazó esta línea en su última edición">
+                      Quitado
+                    </span>
+                  </span>
+                  <span className="order-card__item-qty">x{line.quantity}</span>
+                </li>
+              ))}
+            </ul>
+          )}
           {Number(order.discount_amount) > 0 && (
             <p className="order-card__discount">Descuento total: -{formatPrice(order.discount_amount)}</p>
           )}

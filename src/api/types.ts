@@ -668,6 +668,15 @@ export interface Order {
    * "Editar pedido") — e.g. "Quitó: X x1. Agregó: Y x2." Null if it's never
    * been edited that way. */
   last_edit_note: string | null
+  /** Structured twin of last_edit_note — lets the item list actually render
+   * what changed (added rows are real order_items; a removed/replaced line
+   * has no row left once replaceOrderItems wipes it, so its snapshot lives
+   * here instead, shown as a dimmed "ghost" row). Same scope as
+   * last_edit_note (only the latest edit). Null if never edited that way. */
+  last_edit_diff_json: {
+    added: { productId: number | null; name: string; size: string | null; colorName: string | null; quantity: number; image: string | null }[]
+    removed: { productId: number | null; name: string; size: string | null; colorName: string | null; quantity: number; image: string | null }[]
+  } | null
   /** 'whatsapp' — sent by a customer from the storefront; 'pos' — rung up
    * in-person from Punto de venta (already confirmed the moment it exists). */
   source: OrderSource

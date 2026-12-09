@@ -7721,6 +7721,18 @@ img {
   color: var(--amber);
 }
 
+/* Ghost rows for whatever the customer's last self-service edit removed or
+   replaced — no real order_items row survives that (replaceOrderItems wipes
+   it), so these come from orders.last_edit_diff_json instead, dimmed to
+   read as "no longer part of this order" rather than a current line. */
+.order-card__items--removed {
+  margin-top: 4px;
+}
+
+.order-card__item--removed {
+  opacity: 0.5;
+}
+
 .order-card__items-summary {
   display: inline-flex;
   align-items: center;
