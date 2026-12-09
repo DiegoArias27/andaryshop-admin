@@ -91,6 +91,23 @@ export interface ProductImage {
   image_url: string
   color_name: string | null
   sort_order: number
+  /** Perceptual hash (dHash) of this photo, as a decimal string (BIGINT
+   * UNSIGNED) — null for a photo uploaded before this existed and not yet
+   * backfilled. Used by GalleryManager to ask checkSimilarImages whether
+   * any OTHER product has a visually close photo. */
+  phash: string | null
+}
+
+/** One result row from POST /products/images/similar — another product
+ * with at least one photo visually close to one of the queried hashes. */
+export interface SimilarProductMatch {
+  productId: number
+  productName: string
+  isActive: number
+  mainImageUrl: string | null
+  price: string
+  /** Hamming distance (0-64, lower = more similar) of its closest matching photo. */
+  distance: number
 }
 
 export type DiscountType = 'percent' | 'fixed_price' | 'amount_off'

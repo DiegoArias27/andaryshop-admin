@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent, type TouchEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router-dom'
 import { api } from '../api/client'
-import type { ProductImage } from '../api/types'
+import type { ProductImage, SimilarProductMatch } from '../api/types'
+import { formatPrice } from '../utils/currency'
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, CropIcon, DragHandleIcon, StarIcon } from './icons'
 import ImageCropModal from './ImageCropModal'
 import ImageUploader from './ImageUploader'
@@ -41,10 +43,34 @@ export default function GalleryManager({ productId, productName, images, colors,
   // product this is empty, and a new admin has no reason to open a
   // collapsed, unlabeled "Imágenes" card to discover that.
   const [open, setOpen] = useState(() => images.length === 0)
+  const [similar, setSimilar] = useState<SimilarProductMatch[]>([])
 
   useEffect(() => {
     setOrderIds(images.map((img) => img.id))
   }, [images])
+
+  // Re-checks every time this gallery's own photos change — not just right
+  // after an upload — so it also catches a match against stock that existed
+  // before this feature did (see backfillImagePhash) or one that appeared
+  // while this product wasn't even open (someone else's upload landed via
+  // the background queue, see UploadQueueContext).
+  useEffect(() => {
+    const phashes = images.map((img) => img.phash).filter((h): h is string => h != null)
+    if (phashes.length === 0) {
+      setSimilar([])
+      return
+    }
+    let ignore = false
+    api
+      .checkSimilarImages(phashes, productId)
+      .then((matches) => {
+        if (!ignore) setSimilar(matches)
+      })
+      .catch(() => {})
+    return () => {
+      ignore = true
+    }
+  }, [images, productId])
 
   // Uploads enqueued below keep going even if the admin navigates away
   // mid-upload (see UploadQueueContext) — this is what lets this exact
@@ -278,6 +304,28 @@ export default function GalleryManager({ productId, productName, images, colors,
 
       {open && (
       <>
+      {similar.length > 0 && (
+        <div className="duplicate-warning">
+          <p className="page-block__hint page-block__hint--warning">
+            ⚠️ Esta misma foto ya se usa en otro{similar.length > 1 ? 's' : ''} {similar.length} producto
+            {similar.length > 1 ? 's' : ''} — revisa si ya es la misma prenda antes de seguir:
+          </p>
+          <div className="scanner-search__results">
+            {similar.map((m) => (
+              <div key={m.productId} className="scanner-search__result">
+                <Link to={`/productos/${m.productId}`} target="_blank" className="scanner-search__result-main">
+                  {m.mainImageUrl ? <img src={m.mainImageUrl} alt="" /> : <div className="scanner-search__result-thumb-empty" />}
+                  <div className="scanner-search__result-body">
+                    <strong>{m.productName}</strong>
+                    <span>{m.isActive ? 'Activo' : 'Borrador'} · {formatPrice(m.price)}</span>
+                  </div>
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {colors.length > 1 && images.length > 0 && images.every((img) => !img.color_name) && (
         <p className="page-block__hint page-block__hint--warning">
           ⚠️ Ninguna foto tiene un color asignado — en la tienda, elegir cualquiera de los {colors.length} colores de
