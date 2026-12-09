@@ -1358,7 +1358,17 @@ function OrderCard({
                       {item.size && ` — ${item.size}`}
                       {item.colorName && `, ${item.colorName}`}
                     </td>
-                    <td data-label="Precio">{formatPrice(item.unitPrice)}</td>
+                    <td data-label="Precio">
+                      <NumberField
+                        key={idx}
+                        min={0}
+                        step="0.01"
+                        inputMode="decimal"
+                        value={item.unitPrice}
+                        onValueChange={(n) => updateDraftItem(idx, { unitPrice: Math.max(0, n) })}
+                        style={{ width: 80 }}
+                      />
+                    </td>
                     <td data-label="Cant.">
                       <NumberField
                         key={idx}
