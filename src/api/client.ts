@@ -12,7 +12,6 @@ import type {
   PageLayoutPage,
   Product,
   ProductImage,
-  SimilarProductMatch,
   ProductInput,
   ProductVariant,
   RestockHistoryResponse,
@@ -194,11 +193,6 @@ export const api = {
 
   addProductImages: (id: number, images: Array<string | { url: string; colorName?: string | null }>) =>
     request<ProductImage[]>(`/products/${id}/images`, { method: 'POST', body: JSON.stringify({ images }) }),
-  checkSimilarImages: (phashes: Array<string | null>, excludeProductId: number) =>
-    request<SimilarProductMatch[]>('/products/images/similar', {
-      method: 'POST',
-      body: JSON.stringify({ phashes, excludeProductId }),
-    }),
   updateProductImage: (imageId: number, colorName: string | null) =>
     request<ProductImage>(`/products/images/${imageId}`, { method: 'PUT', body: JSON.stringify({ colorName }) }),
   reorderProductImages: (id: number, orderedIds: number[]) =>

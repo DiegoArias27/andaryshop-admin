@@ -1261,18 +1261,6 @@ img {
   font-weight: 600;
 }
 
-/* Wraps the "ya existe algo parecido" list GalleryManager shows above a
-   product's photos (reuses .scanner-search__result* from the product
-   picker for a consistent look) — capped height since a busy catalog could
-   turn up several candidates. */
-.duplicate-warning {
-  margin-bottom: 16px;
-}
-
-.duplicate-warning .scanner-search__results {
-  max-height: 220px;
-}
-
 .badge-pill {
   display: inline-flex;
   align-items: center;
