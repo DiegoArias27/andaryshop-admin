@@ -7769,10 +7769,29 @@ img {
 }
 
 .order-card__item-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
   font-size: 16px;
   font-weight: 600;
   min-width: 70px;
   text-align: right;
+}
+
+/* Replaces a full "Mayoreo recalculado: $X c/u" line next to the item name
+   — same info, read at a glance right above the price it actually changed
+   instead of competing with the other tags (Sin stock, Agregado…) for
+   space there. */
+.order-card__item-price-chip {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--gray-100);
+  color: var(--gray-500);
 }
 
 .order-card__item-goto {

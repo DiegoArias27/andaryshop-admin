@@ -1256,14 +1256,6 @@ function OrderCard({
                       {item.variant_id != null && outOfStockVariantIds.has(item.variant_id) && (
                         <span className="tag tag--outofstock">Sin stock</span>
                       )}
-                      {repricedUnitPrices.has(item.id) && (
-                        <span
-                          className="tag tag--muted"
-                          title="Otra(s) prenda(s) de esta venta ya no tienen stock — el precio de mayoreo se recalculó para la cantidad que sí se puede entregar"
-                        >
-                          Mayoreo recalculado: {formatPrice(repricedUnitPrices.get(item.id)!)} c/u
-                        </span>
-                      )}
                       {!!item.is_pending_catalog && (
                         <span
                           className="tag tag--muted"
@@ -1284,6 +1276,14 @@ function OrderCard({
                     </span>
                     <span className="order-card__item-qty">x{item.quantity}</span>
                     <span className="order-card__item-price">
+                      {repricedUnitPrices.has(item.id) && (
+                        <span
+                          className="order-card__item-price-chip"
+                          title="Otra(s) prenda(s) de esta venta ya no tienen stock — el precio de mayoreo se recalculó para la cantidad que sí se puede entregar"
+                        >
+                          Recalculado
+                        </span>
+                      )}
                       {item.is_gift ? 'Gratis' : formatPrice(itemLineTotal(item, outOfStockVariantIds, repricedUnitPrices))}
                     </span>
                     {item.product_id != null && (
