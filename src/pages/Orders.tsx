@@ -424,14 +424,16 @@ function itemLineTotal(item: OrderItem, outOfStock: Set<number> = new Set()): nu
 /** Groups an order's items by product category ("Playeras", "Sudaderas"…)
  * so the piece count can say what it's actually counting — "4 playeras x
  * $349 c/u" instead of just "4 piezas" — both for the always-visible total
- * breakdown and the collapsed items toggle. Gift lines are skipped
- * entirely here (they're free — counting them as "playeras" would both
- * inflate the piece count and drag the average price down); they show up
- * on their own instead, via orderGiftCount's badge. The per-unit price is
- * an average across the group (itemLineTotal already nets out discounts
- * and zeroes out out-of-stock lines), since a category can mix a couple of
- * different prices — close enough for a summary line, the exact price per
- * line is still in the expanded detail. */
+ * breakdown and the collapsed items toggle. Gift lines and out-of-stock
+ * lines are skipped entirely here (both are $0 via itemLineTotal — counting
+ * their quantity would still inflate the piece count and drag the average
+ * price down, e.g. 10 playeras bought but 3 out of stock must read "7
+ * playeras" at their real unit price, not "10 playeras" at total/10); gifts
+ * show up on their own instead, via orderGiftCount's badge, and out-of-stock
+ * lines get their own tag next to the line. The per-unit price is an
+ * average across the group, since a category can mix a couple of different
+ * prices — close enough for a summary line, the exact price per line is
+ * still in the expanded detail. */
 function categoryBreakdown(
   items: OrderItem[],
   products: Product[] | null,
@@ -446,6 +448,7 @@ function categoryBreakdown(
   const groups = new Map<string, { qty: number; total: number }>()
   for (const item of items) {
     if (item.is_gift) continue
+    if (item.variant_id != null && outOfStock.has(item.variant_id)) continue
     const label = (item.product_id != null && categoryByProductId.get(item.product_id)) || 'Prendas'
     const g = groups.get(label) ?? { qty: 0, total: 0 }
     g.qty += item.quantity
