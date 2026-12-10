@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type {
+  Collection,
   Order,
   OrderItem,
   OrderItemInput,
@@ -15,8 +16,10 @@ import type {
   ProductStatVariant,
   ProductVariant,
   ReturnRecord,
+  WholesaleTier,
 } from '../api/types'
 import { formatNumber, formatPrice } from '../utils/currency'
+import { getProductDiscountPrice, priceCart, type PricingCartItem } from '../utils/pricing'
 import { QUICK_RANGE_LABELS, computeQuickRange, type QuickRange } from '../utils/dateRanges'
 import { useToast } from '../hooks/useToast'
 import { useConfirm } from '../hooks/useConfirm'
@@ -415,10 +418,67 @@ function galleryStartIndex(items: OrderItem[], products: Product[] | null, click
   return 0
 }
 
-function itemLineTotal(item: OrderItem, outOfStock: Set<number> = new Set()): number {
+function itemLineTotal(
+  item: OrderItem,
+  outOfStock: Set<number> = new Set(),
+  repriced: Map<number, number> = new Map()
+): number {
   if (item.is_gift) return 0
   if (item.variant_id != null && outOfStock.has(item.variant_id)) return 0
-  return Math.max(0, Number(item.unit_price) - Number(item.discount_amount)) * item.quantity
+  const unitPrice = repriced.get(item.id) ?? Number(item.unit_price)
+  return Math.max(0, unitPrice - Number(item.discount_amount)) * item.quantity
+}
+
+/** When part of a pending order's items go out of stock (see
+ * outOfStockVariantIds), a surviving line that was only cheap because of a
+ * bulk/Mayoreo bracket sized for the ORIGINAL quantity (e.g. 10 playeras)
+ * no longer qualifies for that bracket once only 7 are actually
+ * deliverable — it must re-price at whatever a fresh order of just the
+ * survivors would get TODAY, same pooled-by-category engine the storefront
+ * cart and the POS already use (see admin/src/utils/pricing.ts). Keyed by
+ * order_item.id; only set for a line whose recalculated price actually
+ * differs from what's stored, so every unaffected line keeps using
+ * order_items.unit_price untouched. Cheap to skip entirely (the common
+ * case): nothing runs unless this order actually has an out-of-stock line
+ * right now. */
+function computeRepricedUnitPrices(
+  items: OrderItem[],
+  products: Product[] | null,
+  outOfStock: Set<number>,
+  wholesaleTiers: WholesaleTier[],
+  collections: Collection[]
+): Map<number, number> {
+  const result = new Map<number, number>()
+  if (outOfStock.size === 0 || !products) return result
+
+  const survivors = items.filter(
+    (i) => !i.is_gift && i.product_id != null && !(i.variant_id != null && outOfStock.has(i.variant_id))
+  )
+  if (survivors.length === 0) return result
+
+  const productById = new Map(products.map((p) => [p.id, p]))
+  const productCategories = new Map<number, number | null>()
+  const productDiscounts = new Map<number, number>()
+  for (const p of products) {
+    productCategories.set(p.id, p.category_id ?? null)
+    const discount = getProductDiscountPrice(p)
+    if (discount !== null) productDiscounts.set(p.id, discount)
+  }
+
+  const cartItems: PricingCartItem[] = survivors.map((i) => {
+    const retail = productById.get(i.product_id!)?.price
+    return { productId: i.product_id!, price: retail != null ? parseFloat(retail) : Number(i.unit_price), quantity: i.quantity }
+  })
+  const { pricedItems } = priceCart(cartItems, wholesaleTiers, collections, productDiscounts, productCategories)
+
+  survivors.forEach((item, idx) => {
+    const recalculated = pricedItems[idx].effectivePrice
+    if (Math.abs(recalculated - Number(item.unit_price)) > 0.005) {
+      result.set(item.id, recalculated)
+    }
+  })
+
+  return result
 }
 
 /** Groups an order's items by product category ("Playeras", "Sudaderas"…)
@@ -437,7 +497,8 @@ function itemLineTotal(item: OrderItem, outOfStock: Set<number> = new Set()): nu
 function categoryBreakdown(
   items: OrderItem[],
   products: Product[] | null,
-  outOfStock: Set<number> = new Set()
+  outOfStock: Set<number> = new Set(),
+  repriced: Map<number, number> = new Map()
 ): { label: string; qty: number; avgUnitPrice: number }[] {
   const categoryByProductId = new Map<number, string>()
   if (products) {
@@ -452,7 +513,7 @@ function categoryBreakdown(
     const label = (item.product_id != null && categoryByProductId.get(item.product_id)) || 'Prendas'
     const g = groups.get(label) ?? { qty: 0, total: 0 }
     g.qty += item.quantity
-    g.total += itemLineTotal(item, outOfStock)
+    g.total += itemLineTotal(item, outOfStock, repriced)
     groups.set(label, g)
   }
   return Array.from(groups.entries()).map(([label, g]) => ({
@@ -462,8 +523,8 @@ function categoryBreakdown(
   }))
 }
 
-function orderTotal(order: Order, outOfStock: Set<number> = new Set()): number {
-  const gross = order.items.reduce((sum, i) => sum + itemLineTotal(i, outOfStock), 0)
+function orderTotal(order: Order, outOfStock: Set<number> = new Set(), repriced: Map<number, number> = new Map()): number {
+  const gross = order.items.reduce((sum, i) => sum + itemLineTotal(i, outOfStock, repriced), 0)
   return Math.max(0, gross - Number(order.discount_amount))
 }
 
@@ -478,9 +539,14 @@ function returnNetDiff(r: ReturnRecord): number {
  * recorded (order_items are a snapshot, never edited after the fact) — so
  * the sale would otherwise still look like it's "charging" for an item
  * that's since come back. Nets that out for display only. */
-function netOrderTotal(order: Order, returns: ReturnRecord[], outOfStock: Set<number> = new Set()): number {
+function netOrderTotal(
+  order: Order,
+  returns: ReturnRecord[],
+  outOfStock: Set<number> = new Set(),
+  repriced: Map<number, number> = new Map()
+): number {
   const adjustment = returns.reduce((sum, r) => sum + returnNetDiff(r), 0)
-  return Math.max(0, orderTotal(order, outOfStock) + adjustment)
+  return Math.max(0, orderTotal(order, outOfStock, repriced) + adjustment)
 }
 
 /** Splits one order's lines into sections by which package/collection they
@@ -503,7 +569,7 @@ function groupItemsByPackage(items: OrderItem[]): { label: string; items: OrderI
   return groups
 }
 
-function draftItemFromOrderItem(i: OrderItem): OrderItemInput {
+function draftItemFromOrderItem(i: OrderItem, repricedUnitPrice?: number): OrderItemInput {
   return {
     productId: i.product_id,
     variantId: i.variant_id,
@@ -511,7 +577,7 @@ function draftItemFromOrderItem(i: OrderItem): OrderItemInput {
     size: i.size,
     colorName: i.color_name,
     mainImageUrl: i.main_image_url,
-    unitPrice: Number(i.unit_price),
+    unitPrice: repricedUnitPrice ?? Number(i.unit_price),
     quantity: i.quantity,
     collectionId: i.collection_id,
     collectionName: i.collection_name,
@@ -591,11 +657,15 @@ function OrderCard({
   order,
   returns,
   products,
+  wholesaleTiers,
+  collections,
   onChanged,
 }: {
   order: Order
   returns: ReturnRecord[]
   products: Product[] | null
+  wholesaleTiers: WholesaleTier[]
+  collections: Collection[]
   onChanged: () => void
 }) {
   const [editing, setEditing] = useState(false)
@@ -660,7 +730,7 @@ function OrderCard({
   }
 
   function startEdit() {
-    setDraftItems(order.items.map(draftItemFromOrderItem))
+    setDraftItems(order.items.map((i) => draftItemFromOrderItem(i, repricedUnitPrices.get(i.id))))
     setDraftDiscount(order.discount_amount)
     setDraftNotes(order.notes ?? '')
     setError(null)
@@ -949,9 +1019,10 @@ function OrderCard({
     }
   }
 
-  const grossTotal = orderTotal(order, outOfStockVariantIds)
-  const netTotal = netOrderTotal(order, returns, outOfStockVariantIds)
-  const pieceGroups = categoryBreakdown(order.items, products, outOfStockVariantIds)
+  const repricedUnitPrices = computeRepricedUnitPrices(order.items, products, outOfStockVariantIds, wholesaleTiers, collections)
+  const grossTotal = orderTotal(order, outOfStockVariantIds, repricedUnitPrices)
+  const netTotal = netOrderTotal(order, returns, outOfStockVariantIds, repricedUnitPrices)
+  const pieceGroups = categoryBreakdown(order.items, products, outOfStockVariantIds, repricedUnitPrices)
   const pieceGroupsSummary = pieceGroups.map((g) => `${g.qty} ${g.label}`).join(', ')
   const orderGiftCount = order.items.filter((i) => i.is_gift).reduce((sum, i) => sum + i.quantity, 0)
   const netAdjustment = returns.reduce((sum, r) => sum + returnNetDiff(r), 0)
@@ -1174,6 +1245,14 @@ function OrderCard({
                       {item.variant_id != null && outOfStockVariantIds.has(item.variant_id) && (
                         <span className="tag tag--outofstock">Sin stock</span>
                       )}
+                      {repricedUnitPrices.has(item.id) && (
+                        <span
+                          className="tag tag--muted"
+                          title="Otra(s) prenda(s) de esta venta ya no tienen stock — el precio de mayoreo se recalculó para la cantidad que sí se puede entregar"
+                        >
+                          Mayoreo recalculado: {formatPrice(repricedUnitPrices.get(item.id)!)} c/u
+                        </span>
+                      )}
                       {!!item.is_pending_catalog && (
                         <span
                           className="tag tag--muted"
@@ -1194,7 +1273,7 @@ function OrderCard({
                     </span>
                     <span className="order-card__item-qty">x{item.quantity}</span>
                     <span className="order-card__item-price">
-                      {item.is_gift ? 'Gratis' : formatPrice(itemLineTotal(item, outOfStockVariantIds))}
+                      {item.is_gift ? 'Gratis' : formatPrice(itemLineTotal(item, outOfStockVariantIds, repricedUnitPrices))}
                     </span>
                     {item.product_id != null && (
                       <Link
@@ -1621,6 +1700,11 @@ export default function Orders() {
   // Loaded once here (not per OrderCard) — every card's edit view needs it
   // for live stock checks while adding a product or bumping a quantity.
   const [products, setProducts] = useState<Product[] | null>(null)
+  // Also loaded once here, purely so a pending order with an out-of-stock
+  // line can re-price its surviving items (see computeRepricedUnitPrices) —
+  // same Mayoreo tiers/collections the storefront cart and POS already use.
+  const [wholesaleTiers, setWholesaleTiers] = useState<WholesaleTier[]>([])
+  const [pricingCollections, setPricingCollections] = useState<Collection[]>([])
   const [statsViewerImages, setStatsViewerImages] = useState<LightboxImage[] | null>(null)
 
   // Clicking a stat row's photo opens that PRODUCT's whole gallery, looked
@@ -1699,6 +1783,8 @@ export default function Orders() {
 
   useEffect(() => {
     api.getProducts().then(setProducts).catch(() => setProducts([]))
+    api.getWholesaleTiers().then(setWholesaleTiers).catch(() => {})
+    api.getCollections().then(setPricingCollections).catch(() => {})
   }, [])
 
   // "Pendiente" can never match a mostrador sale — it's born confirmed and
@@ -2083,6 +2169,8 @@ export default function Orders() {
             order={order}
             returns={returnsByOrder.get(order.id) ?? []}
             products={products}
+            wholesaleTiers={wholesaleTiers}
+            collections={pricingCollections}
             onChanged={load}
           />
         ))}
