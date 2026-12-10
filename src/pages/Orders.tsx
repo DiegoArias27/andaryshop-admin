@@ -1019,6 +1019,10 @@ function OrderCard({
     }
   }
 
+  function isOutOfStockItem(item: OrderItem): boolean {
+    return item.variant_id != null && outOfStockVariantIds.has(item.variant_id)
+  }
+
   const repricedUnitPrices = computeRepricedUnitPrices(order.items, products, outOfStockVariantIds, wholesaleTiers, collections)
   const grossTotal = orderTotal(order, outOfStockVariantIds, repricedUnitPrices)
   const netTotal = netOrderTotal(order, returns, outOfStockVariantIds, repricedUnitPrices)
@@ -1209,10 +1213,17 @@ function OrderCard({
             <div key={group.label} className="order-card__group">
               {showGroupLabels && <h4 className="order-card__group-label">{group.label}</h4>}
               <ul className="order-card__items">
-                {group.items.map((item) => {
+                {/* Out-of-stock lines sink to the bottom of their group
+                    (stable within each half) instead of interleaving with
+                    the ones that'll actually ship — same dimmed tone
+                    (order-card__item--outofstock) already marks which is
+                    which, this just stops them from breaking up the list. */}
+                {[...group.items]
+                  .sort((a, b) => Number(isOutOfStockItem(a)) - Number(isOutOfStockItem(b)))
+                  .map((item) => {
                   const thumb = bestItemImage(`item-${item.id}`, item.main_image_url, item.product_id)
                   return (
-                  <li key={item.id} className="order-card__item">
+                  <li key={item.id} className={`order-card__item${isOutOfStockItem(item) ? ' order-card__item--outofstock' : ''}`}>
                     {thumb ? (
                       <button
                         type="button"

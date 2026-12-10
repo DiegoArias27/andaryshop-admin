@@ -7733,6 +7733,18 @@ img {
   opacity: 0.5;
 }
 
+/* A different tone than a deliverable line — it's $0 toward the total
+   (see itemLineTotal), should also look like it, instead of only the
+   small "Sin stock" tag telling it apart. */
+.order-card__item--outofstock {
+  opacity: 0.6;
+}
+
+.order-card__item--outofstock img,
+.order-card__item--outofstock .order-card__item-thumb {
+  filter: grayscale(1);
+}
+
 .order-card__items-summary {
   display: inline-flex;
   align-items: center;
