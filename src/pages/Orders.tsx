@@ -499,7 +499,7 @@ function computeRepricedUnitPrices(
  * comes back — every other draft line keeps whatever price it already
  * has; adding a 10th playera never silently rewrites the other 9. */
 function priceNewDraftItem(
-  draftItems: OrderItemInput[],
+  draftItems: DraftItem[],
   newProductId: number,
   newRetailPrice: number,
   products: Product[],
@@ -516,22 +516,22 @@ function priceNewDraftItem(
   return pricedItems[pricedItems.length - 1].effectivePrice
 }
 
-/** Re-prices EVERY eligible line in the draft against each other (pooled by
+/** Re-prices every eligible line in the draft against each other (pooled by
  * category, same engine as priceNewDraftItem above) — used after removing a
  * line or changing a line's own quantity, since either can knock the
- * remaining total out of whatever Mayoreo bracket it was in. Unlike
- * priceNewDraftItem (which only prices a brand-new line), this overwrites
- * every eligible line's unitPrice — including one typed by hand — since
- * that's what was explicitly asked for here: once the total changes, every
- * remaining line should reflect the bracket it's actually in now. Gift
- * lines and lines with no productId (sin catalogar) are left untouched —
- * neither participates in Mayoreo pooling. */
+ * remaining total out of whatever Mayoreo bracket it was in. A manually
+ * priced line (see DraftItem.manuallyPriced — the admin typed its own
+ * number into the Precio field) still counts toward the pool's quantity
+ * (its piece still counts toward the bracket everyone else qualifies for),
+ * but its OWN price is left exactly as typed, never overwritten. Gift
+ * lines and lines with no productId (sin catalogar) are excluded from the
+ * pool entirely — neither participates in Mayoreo pooling. */
 function repriceAllDraftItems(
-  draftItems: OrderItemInput[],
+  draftItems: DraftItem[],
   products: Product[],
   wholesaleTiers: WholesaleTier[],
   collections: Collection[]
-): OrderItemInput[] {
+): DraftItem[] {
   const { productCategories, productDiscounts } = buildProductPricingMaps(products)
   const productById = new Map(products.map((p) => [p.id, p]))
   const eligibleIdx: number[] = []
@@ -550,6 +550,7 @@ function repriceAllDraftItems(
   const { pricedItems } = priceCart(cartItems, wholesaleTiers, collections, productDiscounts, productCategories)
   const result = [...draftItems]
   eligibleIdx.forEach((idx, i) => {
+    if (result[idx].manuallyPriced) return
     result[idx] = { ...result[idx], unitPrice: pricedItems[i].effectivePrice }
   })
   return result
@@ -643,7 +644,14 @@ function groupItemsByPackage(items: OrderItem[]): { label: string; items: OrderI
   return groups
 }
 
-function draftItemFromOrderItem(i: OrderItem, repricedUnitPrice?: number): OrderItemInput {
+/** The order-editor's own draft line — OrderItemInput (what actually gets
+ * sent to the backend) plus one client-only flag: whether its price was
+ * typed by hand rather than auto-computed. repriceAllDraftItems/
+ * priceNewDraftItem check this to never silently overwrite a manual price
+ * — stripped back out in handleSave, the backend never sees it. */
+type DraftItem = OrderItemInput & { manuallyPriced?: boolean }
+
+function draftItemFromOrderItem(i: OrderItem, repricedUnitPrice?: number): DraftItem {
   return {
     productId: i.product_id,
     variantId: i.variant_id,
@@ -745,7 +753,7 @@ function OrderCard({
   const [editing, setEditing] = useState(false)
   const [itemsOpen, setItemsOpen] = useState(false)
   const [showReturnModal, setShowReturnModal] = useState(false)
-  const [draftItems, setDraftItems] = useState<OrderItemInput[]>([])
+  const [draftItems, setDraftItems] = useState<DraftItem[]>([])
   const [draftDiscount, setDraftDiscount] = useState('0')
   const [draftNotes, setDraftNotes] = useState('')
   const [showGiftPicker, setShowGiftPicker] = useState(false)
@@ -860,7 +868,7 @@ function OrderCard({
     )
   }
 
-  function updateDraftItem(idx: number, changes: Partial<OrderItemInput>) {
+  function updateDraftItem(idx: number, changes: Partial<DraftItem>) {
     if (changes.quantity != null) {
       const item = draftItems[idx]
       const stock = stockForVariant(item?.variantId)
@@ -872,14 +880,18 @@ function OrderCard({
         }
       }
     }
+    // A direct edit to the Precio field itself marks the line as manually
+    // priced (see DraftItem.manuallyPriced) — repriceAllDraftItems below,
+    // and any future quantity-driven recompute, must leave this exact
+    // number alone from here on, until the line is removed.
+    if ('unitPrice' in changes) changes = { ...changes, manuallyPriced: true }
     setDraftItems((items) => {
       const updated = items.map((it, i) => (i === idx ? { ...it, ...changes } : it))
       // A quantity change (either direction) can knock the draft's total
       // out of whatever Mayoreo bracket it was in — reprice every eligible
-      // line against the new total (see repriceAllDraftItems). Any other
-      // kind of change (a manually typed price, a discount, toggling
-      // isGift) must NOT trigger this, or a price just typed into this
-      // very field would get immediately overwritten by the recompute.
+      // line against the new total (see repriceAllDraftItems), skipping any
+      // line already marked manuallyPriced. Any other kind of change (a
+      // discount, toggling isGift) must NOT trigger this.
       if (changes.quantity != null && products) return repriceAllDraftItems(updated, products, wholesaleTiers, collections)
       return updated
     })
@@ -935,7 +947,7 @@ function OrderCard({
       await api.updateOrder(order.id, {
         notes: draftNotes.trim() || null,
         discountAmount: Number(draftDiscount) || 0,
-        items: draftItems,
+        items: draftItems.map(({ manuallyPriced, ...rest }) => rest),
       })
       setEditing(false)
       onChanged()
@@ -1595,6 +1607,14 @@ function OrderCard({
                         onValueChange={(n) => updateDraftItem(idx, { unitPrice: Math.max(0, n) })}
                         style={{ width: 80 }}
                       />
+                      {item.manuallyPriced && (
+                        <p
+                          className="page-block__hint"
+                          title="Este precio se tecleó a mano — quitar o cambiar la cantidad de otra línea no lo va a recalcular"
+                        >
+                          Manual
+                        </p>
+                      )}
                     </td>
                     <td data-label="Cant.">
                       <NumberField
