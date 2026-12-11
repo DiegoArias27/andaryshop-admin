@@ -516,6 +516,45 @@ function priceNewDraftItem(
   return pricedItems[pricedItems.length - 1].effectivePrice
 }
 
+/** Re-prices EVERY eligible line in the draft against each other (pooled by
+ * category, same engine as priceNewDraftItem above) — used after removing a
+ * line or changing a line's own quantity, since either can knock the
+ * remaining total out of whatever Mayoreo bracket it was in. Unlike
+ * priceNewDraftItem (which only prices a brand-new line), this overwrites
+ * every eligible line's unitPrice — including one typed by hand — since
+ * that's what was explicitly asked for here: once the total changes, every
+ * remaining line should reflect the bracket it's actually in now. Gift
+ * lines and lines with no productId (sin catalogar) are left untouched —
+ * neither participates in Mayoreo pooling. */
+function repriceAllDraftItems(
+  draftItems: OrderItemInput[],
+  products: Product[],
+  wholesaleTiers: WholesaleTier[],
+  collections: Collection[]
+): OrderItemInput[] {
+  const { productCategories, productDiscounts } = buildProductPricingMaps(products)
+  const productById = new Map(products.map((p) => [p.id, p]))
+  const eligibleIdx: number[] = []
+  const cartItems: PricingCartItem[] = []
+  draftItems.forEach((item, i) => {
+    if (item.isGift || item.productId == null) return
+    const retail = productById.get(item.productId)?.price
+    cartItems.push({
+      productId: item.productId,
+      price: retail != null ? parseFloat(retail) : item.unitPrice,
+      quantity: item.quantity,
+    })
+    eligibleIdx.push(i)
+  })
+  if (cartItems.length === 0) return draftItems
+  const { pricedItems } = priceCart(cartItems, wholesaleTiers, collections, productDiscounts, productCategories)
+  const result = [...draftItems]
+  eligibleIdx.forEach((idx, i) => {
+    result[idx] = { ...result[idx], unitPrice: pricedItems[i].effectivePrice }
+  })
+  return result
+}
+
 /** Groups an order's items by product category ("Playeras", "Sudaderas"…)
  * so the piece count can say what it's actually counting — "4 playeras x
  * $349 c/u" instead of just "4 piezas" — both for the always-visible total
@@ -833,11 +872,24 @@ function OrderCard({
         }
       }
     }
-    setDraftItems((items) => items.map((it, i) => (i === idx ? { ...it, ...changes } : it)))
+    setDraftItems((items) => {
+      const updated = items.map((it, i) => (i === idx ? { ...it, ...changes } : it))
+      // A quantity change (either direction) can knock the draft's total
+      // out of whatever Mayoreo bracket it was in — reprice every eligible
+      // line against the new total (see repriceAllDraftItems). Any other
+      // kind of change (a manually typed price, a discount, toggling
+      // isGift) must NOT trigger this, or a price just typed into this
+      // very field would get immediately overwritten by the recompute.
+      if (changes.quantity != null && products) return repriceAllDraftItems(updated, products, wholesaleTiers, collections)
+      return updated
+    })
   }
 
   function removeDraftItem(idx: number) {
-    setDraftItems((items) => items.filter((_, i) => i !== idx))
+    setDraftItems((items) => {
+      const remaining = items.filter((_, i) => i !== idx)
+      return products ? repriceAllDraftItems(remaining, products, wholesaleTiers, collections) : remaining
+    })
   }
 
   function addDraftProduct(product: Product, variant: ProductVariant, isGift: boolean) {
