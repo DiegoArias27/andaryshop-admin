@@ -441,6 +441,20 @@ function itemLineTotal(
  * order_items.unit_price untouched. Cheap to skip entirely (the common
  * case): nothing runs unless this order actually has an out-of-stock line
  * right now. */
+function buildProductPricingMaps(products: Product[]): {
+  productCategories: Map<number, number | null>
+  productDiscounts: Map<number, number>
+} {
+  const productCategories = new Map<number, number | null>()
+  const productDiscounts = new Map<number, number>()
+  for (const p of products) {
+    productCategories.set(p.id, p.category_id ?? null)
+    const discount = getProductDiscountPrice(p)
+    if (discount !== null) productDiscounts.set(p.id, discount)
+  }
+  return { productCategories, productDiscounts }
+}
+
 function computeRepricedUnitPrices(
   items: OrderItem[],
   products: Product[] | null,
@@ -457,13 +471,7 @@ function computeRepricedUnitPrices(
   if (survivors.length === 0) return result
 
   const productById = new Map(products.map((p) => [p.id, p]))
-  const productCategories = new Map<number, number | null>()
-  const productDiscounts = new Map<number, number>()
-  for (const p of products) {
-    productCategories.set(p.id, p.category_id ?? null)
-    const discount = getProductDiscountPrice(p)
-    if (discount !== null) productDiscounts.set(p.id, discount)
-  }
+  const { productCategories, productDiscounts } = buildProductPricingMaps(products)
 
   const cartItems: PricingCartItem[] = survivors.map((i) => {
     const retail = productById.get(i.product_id!)?.price
@@ -479,6 +487,33 @@ function computeRepricedUnitPrices(
   })
 
   return result
+}
+
+/** The wholesale-aware price a NEW line should get when added while
+ * editing an order (see addDraftProduct) — pooled together with whatever
+ * is already in the draft (the order's own original lines plus anything
+ * else added this session), same engine the cart/POS/public-order-page
+ * recompute already use (priceCart), so a unit that pushes the order's
+ * combined quantity past a Mayoreo bracket gets that bracket's price
+ * instead of defaulting to plain retail. Only the NEW line's own price
+ * comes back — every other draft line keeps whatever price it already
+ * has; adding a 10th playera never silently rewrites the other 9. */
+function priceNewDraftItem(
+  draftItems: OrderItemInput[],
+  newProductId: number,
+  newRetailPrice: number,
+  products: Product[],
+  wholesaleTiers: WholesaleTier[],
+  collections: Collection[]
+): number {
+  const { productCategories, productDiscounts } = buildProductPricingMaps(products)
+  const existing = draftItems.filter((i) => !i.isGift && i.productId != null)
+  const cartItems: PricingCartItem[] = [
+    ...existing.map((i) => ({ productId: i.productId!, price: i.unitPrice, quantity: i.quantity })),
+    { productId: newProductId, price: newRetailPrice, quantity: 1 },
+  ]
+  const { pricedItems } = priceCart(cartItems, wholesaleTiers, collections, productDiscounts, productCategories)
+  return pricedItems[pricedItems.length - 1].effectivePrice
 }
 
 /** Groups an order's items by product category ("Playeras", "Sudaderas"…)
@@ -814,6 +849,14 @@ function OrderCard({
       )
       return
     }
+    const retailPrice = parseFloat(product.price)
+    // A gift line is always $0 toward the total regardless of unitPrice
+    // (see itemLineTotal) — no point pooling it into Mayoreo, plain retail
+    // is just a reference number here.
+    const unitPrice =
+      isGift || !products
+        ? retailPrice
+        : priceNewDraftItem(draftItems, product.id, retailPrice, products, wholesaleTiers, collections)
     setDraftItems((items) => [
       ...items,
       {
@@ -823,7 +866,7 @@ function OrderCard({
         size: variant.size,
         colorName: variant.color_name,
         mainImageUrl: product.main_image_url,
-        unitPrice: parseFloat(product.price),
+        unitPrice,
         quantity: 1,
         discountAmount: 0,
         isGift,
