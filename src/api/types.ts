@@ -699,6 +699,11 @@ export interface Order {
    * confirmOrder auto-advances 'missing' to 'pending'; 'packaging' and
    * 'delivered' are always set by hand. */
   fulfillment_status: FulfillmentStatus | null
+  /** Set by hand from Ventas (see updateUncontacted) when the admin already
+   * knows this pending order's WhatsApp message never arrived — same
+   * meaning as the automatic 48h-stale "Sin contacto" badge, just settable
+   * right away instead of waiting out that clock. */
+  marked_uncontacted: number
   created_at: string
   confirmed_at: string | null
   items: OrderItem[]

@@ -337,6 +337,8 @@ export const api = {
     request<Order>(`/orders/${id}/phone`, { method: 'PATCH', body: JSON.stringify({ phone }) }),
   updateOrderName: (id: number, name: string | null) =>
     request<Order>(`/orders/${id}/name`, { method: 'PATCH', body: JSON.stringify({ name }) }),
+  updateUncontacted: (id: number, uncontacted: boolean) =>
+    request<Order>(`/orders/${id}/uncontacted`, { method: 'PATCH', body: JSON.stringify({ uncontacted }) }),
   updateFulfillmentStatus: (id: number, fulfillmentStatus: FulfillmentStatus) =>
     request<Order>(`/orders/${id}/fulfillment-status`, { method: 'PATCH', body: JSON.stringify({ fulfillmentStatus }) }),
   confirmOrder: (id: number, paymentMethod?: PaymentMethod | null) =>

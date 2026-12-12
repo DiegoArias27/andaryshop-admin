@@ -1024,6 +1024,15 @@ function OrderCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nameDraft, editingName])
 
+  async function handleToggleUncontacted() {
+    try {
+      await api.updateUncontacted(order.id, !order.marked_uncontacted)
+      onChanged()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error al actualizar', 'error')
+    }
+  }
+
   async function handleCancelSale() {
     const ok = await confirmDialog({
       title: '¿Cancelar esta venta?',
@@ -1123,8 +1132,9 @@ function OrderCard({
   const returnStatusLabel = hasReturn && hasExchange ? 'Devolución y cambio' : hasReturn ? 'Devolución' : 'Cambio'
   const isUncontacted =
     order.status === 'pending' &&
-    (order.fulfillment_status ?? 'missing') === 'missing' &&
-    Date.now() - new Date(order.created_at).getTime() > UNCONTACTED_STALE_HOURS * 60 * 60 * 1000
+    (!!order.marked_uncontacted ||
+      ((order.fulfillment_status ?? 'missing') === 'missing' &&
+        Date.now() - new Date(order.created_at).getTime() > UNCONTACTED_STALE_HOURS * 60 * 60 * 1000))
   const statusClass = showsReturnStatus ? 'returned' : isUncontacted ? 'uncontacted' : order.status
   const statusLabel = showsReturnStatus ? returnStatusLabel : isUncontacted ? 'Sin contacto' : STATUS_LABELS[order.status]
 
@@ -1166,6 +1176,20 @@ function OrderCard({
       <div className="order-card__header">
         <div>
           <span className={`order-status order-status--${statusClass}`}>{statusLabel}</span>
+          {order.status === 'pending' && (
+            <button
+              type="button"
+              className={`btn btn--ghost btn--sm ${order.marked_uncontacted ? 'btn--ghost-active' : ''}`}
+              onClick={handleToggleUncontacted}
+              title={
+                order.marked_uncontacted
+                  ? 'Ya no esperar más — este pedido vuelve a contar como un pendiente normal'
+                  : 'Márcalo si ya sabes que a este tampoco le va a llegar el WhatsApp, sin esperar las 48h'
+              }
+            >
+              {order.marked_uncontacted ? 'Quitar sin contacto' : 'Marcar sin contacto'}
+            </button>
+          )}
           <span className={`tag order-card__source-tag order-card__source-tag--${order.source}`}>
             {SOURCE_LABELS[order.source]}
           </span>

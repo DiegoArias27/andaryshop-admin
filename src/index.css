@@ -196,6 +196,15 @@ img {
   font-size: 16px;
 }
 
+/* The "Marcar/Quitar sin contacto" toggle next to order-status, once it's
+   on — same red family as .order-status--uncontacted so the two visibly
+   agree, instead of a plain ghost button sitting next to a red badge. */
+.btn--ghost-active {
+  background: rgba(220, 38, 38, 0.12);
+  color: var(--red);
+  border-color: rgba(220, 38, 38, 0.3);
+}
+
 .icon-btn {
   display: inline-flex;
   align-items: center;
