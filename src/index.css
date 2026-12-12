@@ -7422,6 +7422,11 @@ img {
   color: var(--pink);
 }
 
+.order-status--uncontacted {
+  background: rgba(220, 38, 38, 0.12);
+  color: var(--red);
+}
+
 .cash-cut-banner {
   display: flex;
   align-items: center;

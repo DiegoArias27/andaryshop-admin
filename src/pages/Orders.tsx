@@ -82,6 +82,15 @@ const STATUS_LABELS: Record<OrderStatus, string> = {
   cancelled: 'Cancelada',
 }
 
+// Same threshold the backend's createOrder uses to decide when a repeat
+// offender gets blocked (see ghost_orders_blocked) — a pending WhatsApp
+// order this old that never even reached fulfillment_status 'missing' ->
+// anything else almost certainly never had its WhatsApp message sent.
+// Purely a display label here (no blocking happens from the admin side);
+// just makes those orders visible instead of looking like any other
+// "Pendiente" waiting on a normal reply.
+const UNCONTACTED_STALE_HOURS = 48
+
 const SOURCE_LABELS: Record<OrderSource, string> = {
   whatsapp: 'WhatsApp',
   pos: 'Mostrador',
@@ -1112,8 +1121,12 @@ function OrderCard({
   const hasExchange = returns.some((r) => r.type === 'exchange')
   const showsReturnStatus = order.status === 'confirmed' && (hasReturn || hasExchange)
   const returnStatusLabel = hasReturn && hasExchange ? 'Devolución y cambio' : hasReturn ? 'Devolución' : 'Cambio'
-  const statusClass = showsReturnStatus ? 'returned' : order.status
-  const statusLabel = showsReturnStatus ? returnStatusLabel : STATUS_LABELS[order.status]
+  const isUncontacted =
+    order.status === 'pending' &&
+    (order.fulfillment_status ?? 'missing') === 'missing' &&
+    Date.now() - new Date(order.created_at).getTime() > UNCONTACTED_STALE_HOURS * 60 * 60 * 1000
+  const statusClass = showsReturnStatus ? 'returned' : isUncontacted ? 'uncontacted' : order.status
+  const statusLabel = showsReturnStatus ? returnStatusLabel : isUncontacted ? 'Sin contacto' : STATUS_LABELS[order.status]
 
   // Only a pending order that hasn't reserved its own stock yet can have a
   // "no longer has stock" line — once stock is reserved (fulfillment_status
