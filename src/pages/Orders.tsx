@@ -498,43 +498,28 @@ function computeRepricedUnitPrices(
   return result
 }
 
-/** The wholesale-aware price a NEW line should get when added while
- * editing an order (see addDraftProduct) — pooled together with whatever
- * is already in the draft (the order's own original lines plus anything
- * else added this session), same engine the cart/POS/public-order-page
- * recompute already use (priceCart), so a unit that pushes the order's
- * combined quantity past a Mayoreo bracket gets that bracket's price
- * instead of defaulting to plain retail. Only the NEW line's own price
- * comes back — every other draft line keeps whatever price it already
- * has; adding a 10th playera never silently rewrites the other 9. */
-function priceNewDraftItem(
-  draftItems: DraftItem[],
-  newProductId: number,
-  newRetailPrice: number,
-  products: Product[],
-  wholesaleTiers: WholesaleTier[],
-  collections: Collection[]
-): number {
-  const { productCategories, productDiscounts } = buildProductPricingMaps(products)
-  const existing = draftItems.filter((i) => !i.isGift && i.productId != null)
-  const cartItems: PricingCartItem[] = [
-    ...existing.map((i) => ({ productId: i.productId!, price: i.unitPrice, quantity: i.quantity })),
-    { productId: newProductId, price: newRetailPrice, quantity: 1 },
-  ]
-  const { pricedItems } = priceCart(cartItems, wholesaleTiers, collections, productDiscounts, productCategories)
-  return pricedItems[pricedItems.length - 1].effectivePrice
-}
-
 /** Re-prices every eligible line in the draft against each other (pooled by
- * category, same engine as priceNewDraftItem above) — used after removing a
- * line or changing a line's own quantity, since either can knock the
- * remaining total out of whatever Mayoreo bracket it was in. A manually
- * priced line (see DraftItem.manuallyPriced — the admin typed its own
- * number into the Precio field) still counts toward the pool's quantity
- * (its piece still counts toward the bracket everyone else qualifies for),
- * but its OWN price is left exactly as typed, never overwritten. Gift
- * lines and lines with no productId (sin catalogar) are excluded from the
- * pool entirely — neither participates in Mayoreo pooling. */
+ * category, same engine the cart/POS/public-order-page recompute already
+ * use — priceCart) — used after adding/removing a line or changing a
+ * line's own quantity, since any of those can knock the total out of
+ * whatever Mayoreo bracket it was in. Adding is NOT exempt from this
+ * (earlier it only priced the new line, leaving survivors alone — that
+ * broke a "cambio" edit, remove-then-add in the same session: removing
+ * first re-pools everyone DOWN to the smaller total, and only pricing the
+ * replacement line afterward never pools them back UP once it's back to
+ * the original total). A manually priced line (see DraftItem.manuallyPriced
+ * — the admin typed its own number into the Precio field) still counts
+ * toward the pool's quantity (its piece still counts toward the bracket
+ * everyone else qualifies for), but its OWN price is left exactly as
+ * typed, never overwritten — and collectionId/collectionName (what
+ * groupItemsByPackage displays this line under) are left alone for it too,
+ * for the same reason. Every other eligible line gets both its price AND
+ * its collectionId/collectionName updated together, straight from what
+ * priceCart just resolved — previously only the price was written back, so
+ * a line could end up priced correctly but still displayed under its OLD
+ * package grouping (or wrongly dumped into "Individual"). Gift lines and
+ * lines with no productId (sin catalogar) are excluded from the pool
+ * entirely — neither participates in Mayoreo pooling. */
 function repriceAllDraftItems(
   draftItems: DraftItem[],
   products: Product[],
@@ -560,7 +545,12 @@ function repriceAllDraftItems(
   const result = [...draftItems]
   eligibleIdx.forEach((idx, i) => {
     if (result[idx].manuallyPriced) return
-    result[idx] = { ...result[idx], unitPrice: pricedItems[i].effectivePrice }
+    result[idx] = {
+      ...result[idx],
+      unitPrice: pricedItems[i].effectivePrice,
+      collectionId: pricedItems[i].collectionId ?? null,
+      collectionName: pricedItems[i].collectionName ?? null,
+    }
   })
   return result
 }
@@ -655,9 +645,9 @@ function groupItemsByPackage(items: OrderItem[]): { label: string; items: OrderI
 
 /** The order-editor's own draft line — OrderItemInput (what actually gets
  * sent to the backend) plus one client-only flag: whether its price was
- * typed by hand rather than auto-computed. repriceAllDraftItems/
- * priceNewDraftItem check this to never silently overwrite a manual price
- * — stripped back out in handleSave, the backend never sees it. */
+ * typed by hand rather than auto-computed. repriceAllDraftItems checks this
+ * to never silently overwrite a manual price — stripped back out in
+ * handleSave, the backend never sees it. */
 type DraftItem = OrderItemInput & { manuallyPriced?: boolean }
 
 function draftItemFromOrderItem(i: OrderItem, repricedUnitPrice?: number): DraftItem {
@@ -926,25 +916,26 @@ function OrderCard({
     // A gift line is always $0 toward the total regardless of unitPrice
     // (see itemLineTotal) — no point pooling it into Mayoreo, plain retail
     // is just a reference number here.
-    const unitPrice =
-      isGift || !products
-        ? retailPrice
-        : priceNewDraftItem(draftItems, product.id, retailPrice, products, wholesaleTiers, collections)
-    setDraftItems((items) => [
-      ...items,
-      {
-        productId: product.id,
-        variantId: variant.id,
-        productName: product.name,
-        size: variant.size,
-        colorName: variant.color_name,
-        mainImageUrl: product.main_image_url,
-        unitPrice,
-        quantity: 1,
-        discountAmount: 0,
-        isGift,
-      },
-    ])
+    setDraftItems((items) => {
+      const updated = [
+        ...items,
+        {
+          productId: product.id,
+          variantId: variant.id,
+          productName: product.name,
+          size: variant.size,
+          colorName: variant.color_name,
+          mainImageUrl: product.main_image_url,
+          unitPrice: retailPrice,
+          quantity: 1,
+          discountAmount: 0,
+          isGift,
+        },
+      ]
+      // A gift line is never pooled (see repriceAllDraftItems) — plain
+      // retail above is just a reference number for it, no repool needed.
+      return isGift || !products ? updated : repriceAllDraftItems(updated, products, wholesaleTiers, collections)
+    })
     setShowGiftPicker(false)
     setShowProductPicker(false)
   }
@@ -1413,7 +1404,7 @@ function OrderCard({
                         </span>
                       )}
                       {wasAddedInLastEdit(item) && (
-                        <span className="tag tag--muted" title="El cliente agregó esta línea en su última edición">
+                        <span className="tag tag--muted" title="Se agregó esta línea en la última edición del pedido">
                           Agregado
                         </span>
                       )}
@@ -1462,7 +1453,7 @@ function OrderCard({
                     {line.name}
                     {line.size && ` — Talla ${line.size}`}
                     {line.colorName && `, ${line.colorName}`}
-                    <span className="tag tag--muted" title="El cliente quitó o reemplazó esta línea en su última edición">
+                    <span className="tag tag--muted" title="Se quitó o reemplazó esta línea en la última edición del pedido">
                       Quitado
                     </span>
                   </span>
@@ -1477,7 +1468,7 @@ function OrderCard({
           {order.notes && <p className="order-card__notes">Notas: {order.notes}</p>}
           {order.last_edit_note && (
             <p className="order-card__edit-note">
-              <EditIcon width={13} height={13} /> El cliente editó este pedido: {order.last_edit_note}
+              <EditIcon width={13} height={13} /> Última edición del pedido: {order.last_edit_note}
             </p>
           )}
 
