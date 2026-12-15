@@ -74,6 +74,12 @@ export interface Brand {
   slug: string
 }
 
+export interface SizeOption {
+  id: number
+  name: string
+  sort_order: number
+}
+
 export interface ProductVariant {
   id: number
   product_id: number

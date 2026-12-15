@@ -1,9 +1,10 @@
 import { startOfWeek, addDays, toDateStr } from './dates'
 
-export type QuickRange = 'custom' | 'this_week' | 'last_week' | 'this_month' | 'last_month' | 'this_year' | 'last_year'
+export type QuickRange = 'custom' | 'today' | 'this_week' | 'last_week' | 'this_month' | 'last_month' | 'this_year' | 'last_year'
 
 export const QUICK_RANGE_LABELS: Record<QuickRange, string> = {
   custom: 'Personalizado',
+  today: 'Hoy',
   this_week: 'Esta semana',
   last_week: 'Semana pasada',
   this_month: 'Este mes',
@@ -19,6 +20,9 @@ export const QUICK_RANGE_LABELS: Record<QuickRange, string> = {
  * math isn't duplicated per page. */
 export function computeQuickRange(range: QuickRange): { from: string; to: string } | null {
   const now = new Date()
+  if (range === 'today') {
+    return { from: toDateStr(now), to: toDateStr(now) }
+  }
   if (range === 'this_week') {
     const start = startOfWeek(now)
     return { from: toDateStr(start), to: toDateStr(addDays(start, 6)) }

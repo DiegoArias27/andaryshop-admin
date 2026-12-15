@@ -1,5 +1,6 @@
 import type {
   Brand,
+  SizeOption,
   Category,
   CategoryUpdateInput,
   Collection,
@@ -88,6 +89,7 @@ const FRIENDLY_ERROR_MESSAGES: Record<string, string> = {
   'Customer not found': 'Ese cliente ya no existe.',
   'email is required': 'El correo es obligatorio.',
   'Brand not found': 'Esa marca ya no existe.',
+  'Size option not found': 'Esa talla ya no existe.',
   'Route not found': 'No pudimos conectar con el servidor. Intenta de nuevo en unos segundos.',
   'Duplicate entry': 'Ya existe un registro con esos datos.',
   'Internal server error': 'Algo salió mal de nuestro lado. Intenta de nuevo en unos segundos.',
@@ -179,6 +181,13 @@ export const api = {
   updateBrand: (id: number, name: string) =>
     request<Brand>(`/brands/${id}`, { method: 'PUT', body: JSON.stringify({ name }) }),
   deleteBrand: (id: number) => request<void>(`/brands/${id}`, { method: 'DELETE' }),
+
+  getSizeOptions: () => request<SizeOption[]>('/size-options'),
+  createSizeOption: (name: string) =>
+    request<SizeOption>('/size-options', { method: 'POST', body: JSON.stringify({ name }) }),
+  updateSizeOption: (id: number, data: { name?: string; sortOrder?: number }) =>
+    request<SizeOption>(`/size-options/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteSizeOption: (id: number) => request<void>(`/size-options/${id}`, { method: 'DELETE' }),
 
   getProducts: () => request<Product[]>('/products?includeInactive=true'),
   getProductSalesCounts: () => request<{ productId: number; sold: number }[]>('/products/sales-counts'),

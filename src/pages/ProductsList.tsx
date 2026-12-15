@@ -22,6 +22,7 @@ import {
 import { useConfirm } from '../hooks/useConfirm'
 import { useToast } from '../hooks/useToast'
 import { useAppSettings } from '../hooks/useAppSettings'
+import { useSizeOptions } from '../hooks/useSizeOptions'
 import TableSkeleton from '../components/TableSkeleton'
 import ImageLightbox, { type LightboxImage } from '../components/ImageLightbox'
 import { productGallery } from '../utils/productGallery'
@@ -30,17 +31,18 @@ function totalStockOf(p: Product): number {
   return p.variants.reduce((sum, v) => sum + v.stock, 0)
 }
 
-const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Unitalla'] as const
-
 // Stock summed across every color for each size — a size can have several
 // color variants, and what matters here is just "is this size available".
-function stockBySize(p: Product): { size: string; stock: number }[] {
+// `sizes` is the admin's own ordered talla list (see useSizeOptions) — any
+// size not in it (shouldn't happen) sorts after, in whatever order the map
+// produced it.
+function stockBySize(p: Product, sizes: string[]): { size: string; stock: number }[] {
   const bySize = new Map<string, number>()
   for (const v of p.variants) {
     bySize.set(v.size, (bySize.get(v.size) ?? 0) + v.stock)
   }
   return [...bySize.entries()]
-    .sort((a, b) => SIZES.indexOf(a[0] as (typeof SIZES)[number]) - SIZES.indexOf(b[0] as (typeof SIZES)[number]))
+    .sort((a, b) => sizes.indexOf(a[0]) - sizes.indexOf(b[0]))
     .map(([size, stock]) => ({ size, stock }))
 }
 // Distinct from '' ("Todas las marcas" — no filter at all), so the brand
@@ -123,6 +125,8 @@ function loadPersistedState(): Partial<PersistedListState> {
 export default function ProductsList() {
   const navigate = useNavigate()
   const settings = useAppSettings()
+  const { sizeOptions } = useSizeOptions()
+  const sizes = sizeOptions.map((s) => s.name)
   const lowStockThreshold = settings?.low_stock_threshold ?? 5
   // "Agotado" stays on regardless — this only gates the non-zero "bajo
   // stock" level (badge, filter chip, the per-row "Checar stock" note).
@@ -752,7 +756,7 @@ export default function ProductsList() {
             </select>
             <select className="category-select" value={sizeFilter} onChange={(e) => handleSizeChange(e.target.value)}>
               <option value="">Todas las tallas</option>
-              {SIZES.map((s) => (
+              {sizes.map((s) => (
                 <option key={s} value={s}>
                   {s}
                 </option>
@@ -1017,7 +1021,7 @@ export default function ProductsList() {
                       <strong className={stockClass(totalStock, lowStockThreshold, lowStockEnabled)}>{totalStock}</strong>
                       {p.variants.length > 0 && (
                         <div className="size-stock-chips">
-                          {stockBySize(p).map(({ size, stock }) => (
+                          {stockBySize(p, sizes).map(({ size, stock }) => (
                             <span
                               key={size}
                               className={`size-stock-chip ${stockClass(stock, lowStockThreshold, lowStockEnabled)}`}

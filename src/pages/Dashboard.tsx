@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Category, Product } from '../api/types'
 import { useAppSettings } from '../hooks/useAppSettings'
+import { useSizeOptions } from '../hooks/useSizeOptions'
 import ImageLightbox, { type LightboxImage } from '../components/ImageLightbox'
 import { productGallery } from '../utils/productGallery'
 import { formatNumber, formatPrice } from '../utils/currency'
@@ -17,11 +18,6 @@ const DEFAULT_RANGE = computeQuickRange('this_week')!
 function totalStockOf(p: Product): number {
   return p.variants.reduce((sum, v) => sum + v.stock, 0)
 }
-
-/** Mirrors ProductsList/VariantsEditor's own SIZES order — keeps "Stock por
- * talla" sorted small-to-large instead of by stock count, which would
- * otherwise jumble the rows around every time the numbers change. */
-const SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Unitalla']
 
 interface RankedItem {
   key: string
@@ -129,6 +125,8 @@ export default function Dashboard() {
   const settings = useAppSettings()
   const lowStockThreshold = settings?.low_stock_threshold ?? 5
   const lowStockEnabled = settings ? !!settings.low_stock_enabled : true
+  const { sizeOptions } = useSizeOptions()
+  const sizeOrder = sizeOptions.map((s) => s.name)
 
   // Which category "Stock por marca" is scoped to — defaults to Playeras
   // once categories load (falling back to the first one if this shop has
@@ -272,12 +270,12 @@ export default function Dashboard() {
       label,
       value,
       sizeBreakdown: [...bySize.entries()]
-        .sort((a, b) => SIZE_ORDER.indexOf(a[0]) - SIZE_ORDER.indexOf(b[0]))
+        .sort((a, b) => sizeOrder.indexOf(a[0]) - sizeOrder.indexOf(b[0]))
         .map(([size, stock]) => ({ size, stock })),
       onClick: () => goToProducts({ categoryId: categoryId != null ? String(categoryId) : '', brandId: brandFilterValue(brandId) }),
     }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stockBrandEntries, stockCategorySlug, categories])
+  }, [stockBrandEntries, stockCategorySlug, categories, sizeOrder])
 
   // All-time confirmed, non-gift units sold (from salesCounts), rolled up
   // by brand — across the whole catalog by default (soldCategorySlug ===

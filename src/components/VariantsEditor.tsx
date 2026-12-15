@@ -2,12 +2,14 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useState, type Dra
 import { useLocation } from 'react-router-dom'
 import { api } from '../api/client'
 import type { ProductVariant } from '../api/types'
-import { ChevronRightIcon, CopyIcon, DragHandleIcon } from './icons'
+import { ChevronRightIcon, CopyIcon, DragHandleIcon, SettingsIcon } from './icons'
 import { useToast } from '../hooks/useToast'
 import { useConfirm } from '../hooks/useConfirm'
 import NumberField from './NumberField'
 import ColorPicker from './ColorPicker'
 import { useAppSettings } from '../hooks/useAppSettings'
+import { useSizeOptions } from '../hooks/useSizeOptions'
+import SizeOptionsModal from './SizeOptionsModal'
 
 interface VariantsEditorProps {
   productId: number
@@ -32,11 +34,6 @@ export interface VariantsEditorHandle {
 }
 
 const emptyDraft = { size: '', colorName: '', colorHex: '#0d0d0d', barcode: '', stock: '' }
-// Unitalla stays in the list alongside the real size range — caps
-// (Gorras) and other one-size items already use it for real, so
-// excluding it would leave their existing/future variants with no
-// matching option.
-const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Unitalla'] as const
 
 function sanitizeCode(value: string, len: number): string {
   const cleaned = value
@@ -72,6 +69,9 @@ const VariantsEditor = forwardRef<VariantsEditorHandle, VariantsEditorProps>(fun
   const [variants, setVariants] = useState<ProductVariant[]>(initialVariants)
   const [draft, setDraft] = useState(emptyDraft)
   const settings = useAppSettings()
+  const { sizeOptions, refresh: refreshSizeOptions } = useSizeOptions()
+  const sizes = sizeOptions.map((s) => s.name)
+  const [managingSizes, setManagingSizes] = useState(false)
   const lowStockThreshold = settings?.low_stock_threshold ?? 5
   // "Agotado" (stock 0, handled separately below) stays on regardless —
   // this only gates the non-zero "bajo stock" row highlight/tag.
@@ -433,16 +433,27 @@ const VariantsEditor = forwardRef<VariantsEditorHandle, VariantsEditorProps>(fun
       )}
 
       <div className="variant-form">
-          <select value={draft.size} onChange={(e) => setDraft((d) => ({ ...d, size: e.target.value }))}>
-            <option value="" disabled>
-              Talla…
-            </option>
-            {SIZES.map((s) => (
-              <option key={s} value={s}>
-                {s}
+          <div className="variant-form__size-field">
+            <select value={draft.size} onChange={(e) => setDraft((d) => ({ ...d, size: e.target.value }))}>
+              <option value="" disabled>
+                Talla…
               </option>
-            ))}
-          </select>
+              {sizes.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setManagingSizes(true)}
+              aria-label="Administrar tallas"
+              title="Agregar u ordenar tallas"
+            >
+              <SettingsIcon />
+            </button>
+          </div>
           <ColorPicker
             value={draft.colorHex}
             photoUrl={mainImageUrl}
@@ -523,10 +534,8 @@ const VariantsEditor = forwardRef<VariantsEditorHandle, VariantsEditorProps>(fun
                       saveVariantField(v.id, { size: e.target.value })
                     }}
                   >
-                    {!SIZES.includes(v.size as (typeof SIZES)[number]) && v.size && (
-                      <option value={v.size}>{v.size}</option>
-                    )}
-                    {SIZES.map((s) => (
+                    {!sizes.includes(v.size) && v.size && <option value={v.size}>{v.size}</option>}
+                    {sizes.map((s) => (
                       <option key={s} value={s}>
                         {s}
                       </option>
@@ -627,6 +636,14 @@ const VariantsEditor = forwardRef<VariantsEditorHandle, VariantsEditorProps>(fun
 
       {error && <p className="form-error">{error}</p>}
       </>
+      )}
+
+      {managingSizes && (
+        <SizeOptionsModal
+          sizeOptions={sizeOptions}
+          onChange={refreshSizeOptions}
+          onClose={() => setManagingSizes(false)}
+        />
       )}
     </div>
   )

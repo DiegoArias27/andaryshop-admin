@@ -3033,6 +3033,27 @@ img {
   flex: 1 1 110px;
 }
 
+/* Wraps the draft row's "Talla…" select with the gear button that opens
+   SizeOptionsModal — flexes as one unit so it keeps the same slot the bare
+   select used to take in this wrapping flex row. */
+.variant-form__size-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 110px;
+  min-width: 90px;
+}
+
+.variant-form__size-field select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.variant-form__size-field .icon-btn {
+  flex: 0 0 auto;
+  color: var(--gray-600);
+}
+
 .variant-form .variant-color-swatch {
   min-width: 28px;
   width: 28px;
