@@ -21,7 +21,13 @@ export const QUICK_RANGE_LABELS: Record<QuickRange, string> = {
 export function computeQuickRange(range: QuickRange): { from: string; to: string } | null {
   const now = new Date()
   if (range === 'today') {
-    return { from: toDateStr(now), to: toDateStr(now) }
+    // toDateStr formats via toISOString (UTC) — passing `now` as-is rolls
+    // over to tomorrow's date for any timezone behind UTC once local time
+    // passes that offset (e.g. 6pm onward at UTC-6). Normalizing to local
+    // midnight first, same as this_week/this_month already do below, keeps
+    // the UTC slice landing on today's actual local date all day long.
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    return { from: toDateStr(start), to: toDateStr(start) }
   }
   if (range === 'this_week') {
     const start = startOfWeek(now)
