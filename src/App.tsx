@@ -14,6 +14,7 @@ import ProductsList from './pages/ProductsList'
 import ProductEditor from './pages/ProductEditor'
 import Categories from './pages/Categories'
 import Brands from './pages/Brands'
+import Sizes from './pages/Sizes'
 import Collections from './pages/Collections'
 import Banners from './pages/Banners'
 import Wholesale from './pages/Wholesale'
@@ -74,6 +75,7 @@ function AppRoutes() {
         <Route path="/productos/:id" element={<ProductEditorRoute />} />
         <Route path="/categorias" element={<Categories />} />
         <Route path="/marcas" element={<Brands />} />
+        <Route path="/tallas" element={<Sizes />} />
         <Route path="/colecciones" element={<Collections />} />
         <Route path="/banners" element={<Banners />} />
         <Route path="/pedidos" element={<Orders />} />
