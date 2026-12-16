@@ -114,7 +114,7 @@ export default function Sizes() {
         </div>
       </form>
 
-      {orderChanged && (
+      {orderChanged && dragIndex === null && (
         <div className="variants-editor__edit-actions">
           <span className="variants-editor__dirty-hint">Cambios sin guardar</span>
           <button type="button" className="btn btn--ghost btn--sm" onClick={handleCancelOrder} disabled={reordering}>
