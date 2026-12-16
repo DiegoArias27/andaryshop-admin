@@ -3033,27 +3033,6 @@ img {
   flex: 1 1 110px;
 }
 
-/* Wraps the draft row's "Talla…" select with the gear button that opens
-   SizeOptionsModal — flexes as one unit so it keeps the same slot the bare
-   select used to take in this wrapping flex row. */
-.variant-form__size-field {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex: 1 1 110px;
-  min-width: 90px;
-}
-
-.variant-form__size-field select {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.variant-form__size-field .icon-btn {
-  flex: 0 0 auto;
-  color: var(--gray-600);
-}
-
 .variant-form .variant-color-swatch {
   min-width: 28px;
   width: 28px;
@@ -3087,6 +3066,9 @@ img {
   padding: 12px 16px;
   border-bottom: 1px solid var(--gray-100);
   flex-wrap: wrap;
+  /* Without this, starting a drag a few pixels off the handle (easy to do —
+     it's small) selects the row's text instead of grabbing it. */
+  user-select: none;
 }
 
 .category-list__item:last-child {
@@ -3171,6 +3153,13 @@ img {
   gap: 10px;
   flex-wrap: wrap;
   max-width: 640px;
+}
+
+/* The Tallas page's add-talla form sits directly above the list (no modal
+   body padding around it like Categorías/Marcas' own create forms get) —
+   without this it reads as glued to the first row. */
+.size-options-form {
+  margin-bottom: 20px;
 }
 
 .category-form input {
