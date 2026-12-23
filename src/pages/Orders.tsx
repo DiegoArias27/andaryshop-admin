@@ -1573,6 +1573,15 @@ function OrderCard({
               <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowCancelConfirmedModal(true)}>
                 Cancelar venta
               </button>
+              {/* The button's own title tooltip never shows on a tap/touch
+                  screen, so without this a disabled "Editar venta" here just
+                  silently does nothing — same visible-hint treatment as the
+                  pending order's own "Confirmar venta" above. */}
+              {(hasReturn || hasExchange) && (
+                <span className="order-card__packaging-hint">
+                  Esta venta ya tiene una devolución/cambio registrado — no se puede editar
+                </span>
+              )}
             </div>
           )}
         </>

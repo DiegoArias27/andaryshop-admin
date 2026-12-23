@@ -618,7 +618,7 @@ export default function StockLookup() {
     filterDiscount
   const hasActiveSearch = normalizedQuery.length > 0 || filtersActive
 
-  const searchResults = hasActiveSearch
+  const matchedProducts = hasActiveSearch
     ? allProducts
         .filter((p) => {
           if (!p.is_active) return false
@@ -651,8 +651,15 @@ export default function StockLookup() {
           const bOut = b.variants.every((v) => v.stock <= 0) ? 1 : 0
           return aOut - bOut
         })
-        .slice(0, 25)
     : []
+  // Capped so the picker never renders hundreds of rows at once — a broad
+  // filter (just a brand, say) can easily match more than this, which used
+  // to silently cut off products with no indication, reading as "the search
+  // is missing stuff" (narrowing with another filter made the same product
+  // "reappear," since it dropped back under the cap). See the visible hint
+  // below the list for the actual signal now.
+  const SEARCH_RESULTS_CAP = 25
+  const searchResults = matchedProducts.slice(0, SEARCH_RESULTS_CAP)
 
   // Flattens the results list (plus any expanded product's variant chips)
   // into one keyboard-navigable sequence, so ↑/↓ + Enter can move through
@@ -1371,6 +1378,12 @@ export default function StockLookup() {
               )
             })}
             {hasActiveSearch && searchResults.length === 0 && <p className="state-msg">No se encontraron productos.</p>}
+            {matchedProducts.length > SEARCH_RESULTS_CAP && (
+              <p className="state-msg">
+                Mostrando los primeros {SEARCH_RESULTS_CAP} de {matchedProducts.length} resultados — agrega otro
+                filtro (talla, color…) para verlos todos.
+              </p>
+            )}
             {!hasActiveSearch && (
               <p className="state-msg">
                 Escribe un nombre o elige un filtro para buscar un producto. Usa ↑ ↓ y Enter para navegar y elegir.
