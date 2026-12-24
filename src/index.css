@@ -2748,6 +2748,14 @@ img {
   background: rgba(180, 95, 6, 0.05);
 }
 
+/* A line already tied to a return/exchange, inside the order editor's own
+   item table — disabled inputs already stop edits, this is just the visual
+   cue that the whole row is locked, not merely unfocused. */
+.order-card__edit-row--locked {
+  background: var(--gray-50);
+  opacity: 0.75;
+}
+
 .variant-copy-btn {
   position: relative;
   z-index: 2;

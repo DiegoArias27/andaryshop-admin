@@ -644,13 +644,17 @@ function groupItemsByPackage(items: OrderItem[]): { label: string; items: OrderI
 }
 
 /** The order-editor's own draft line — OrderItemInput (what actually gets
- * sent to the backend) plus one client-only flag: whether its price was
- * typed by hand rather than auto-computed. repriceAllDraftItems checks this
- * to never silently overwrite a manual price — stripped back out in
- * handleSave, the backend never sees it. */
-type DraftItem = OrderItemInput & { manuallyPriced?: boolean }
+ * sent to the backend) plus two client-only flags, both stripped back out
+ * in handleSave (the backend never sees either): manuallyPriced (whether
+ * its price was typed by hand rather than auto-computed — repriceAllDraftItems
+ * checks this to never silently overwrite one), and protectedReturn (set
+ * when this line already has a return/exchange registered against it —
+ * the backend rejects removing or changing one of these, see
+ * withoutProtectedReturnItems in orders.controller.js, so the row is
+ * locked read-only here rather than letting the admin hit that error). */
+type DraftItem = OrderItemInput & { manuallyPriced?: boolean; protectedReturn?: boolean }
 
-function draftItemFromOrderItem(i: OrderItem, repricedUnitPrice?: number): DraftItem {
+function draftItemFromOrderItem(i: OrderItem, repricedUnitPrice?: number, protectedReturn?: boolean): DraftItem {
   return {
     productId: i.product_id,
     variantId: i.variant_id,
@@ -666,6 +670,7 @@ function draftItemFromOrderItem(i: OrderItem, repricedUnitPrice?: number): Draft
     discountReason: i.discount_reason,
     isGift: !!i.is_gift,
     isPreorder: !!i.is_preorder,
+    ...(protectedReturn ? { protectedReturn: true } : null),
   }
 }
 
@@ -811,7 +816,10 @@ function OrderCard({
   }
 
   function startEdit() {
-    setDraftItems(order.items.map((i) => draftItemFromOrderItem(i, repricedUnitPrices.get(i.id))))
+    const protectedItemIds = new Set(returns.map((r) => r.order_item_id))
+    setDraftItems(
+      order.items.map((i) => draftItemFromOrderItem(i, repricedUnitPrices.get(i.id), protectedItemIds.has(i.id)))
+    )
     setDraftDiscount(order.discount_amount)
     setDraftNotes(order.notes ?? '')
     setError(null)
@@ -868,6 +876,10 @@ function OrderCard({
   }
 
   function updateDraftItem(idx: number, changes: Partial<DraftItem>) {
+    // Same guard as removeDraftItem — every field on this row is already
+    // disabled in the table, this just backstops anything else that calls
+    // this directly.
+    if (draftItems[idx]?.protectedReturn) return
     if (changes.quantity != null) {
       const item = draftItems[idx]
       const stock = stockForVariant(item?.variantId)
@@ -897,6 +909,10 @@ function OrderCard({
   }
 
   function removeDraftItem(idx: number) {
+    // Mirrors the backend's own rejection (withoutProtectedReturnItems) —
+    // the "Quitar" button next to a protected row is already disabled, this
+    // is just the same guard for anything else that might call this.
+    if (draftItems[idx]?.protectedReturn) return
     setDraftItems((items) => {
       const remaining = items.filter((_, i) => i !== idx)
       return products ? repriceAllDraftItems(remaining, products, wholesaleTiers, collections) : remaining
@@ -947,7 +963,7 @@ function OrderCard({
       await api.updateOrder(order.id, {
         notes: draftNotes.trim() || null,
         discountAmount: Number(draftDiscount) || 0,
-        items: draftItems.map(({ manuallyPriced, ...rest }) => rest),
+        items: draftItems.map(({ manuallyPriced, protectedReturn, ...rest }) => rest),
       })
       setEditing(false)
       onChanged()
@@ -1558,13 +1574,11 @@ function OrderCard({
 
           {order.status === 'confirmed' && (
             <div className="order-card__actions">
-              <button
-                type="button"
-                className="btn btn--ghost btn--sm"
-                onClick={startEditWithStockWarning}
-                disabled={hasReturn || hasExchange}
-                title={hasReturn || hasExchange ? 'Esta venta ya tiene una devolución/cambio registrado' : undefined}
-              >
+              {/* A return/exchange no longer blocks this outright — the
+                  specific line(s) it's registered against are still locked
+                  read-only inside the edit table (see DraftItem.protectedReturn),
+                  but every other line is free to add/remove/change. */}
+              <button type="button" className="btn btn--ghost btn--sm" onClick={startEditWithStockWarning}>
                 Editar venta
               </button>
               <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowReturnModal(true)}>
@@ -1573,15 +1587,6 @@ function OrderCard({
               <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowCancelConfirmedModal(true)}>
                 Cancelar venta
               </button>
-              {/* The button's own title tooltip never shows on a tap/touch
-                  screen, so without this a disabled "Editar venta" here just
-                  silently does nothing — same visible-hint treatment as the
-                  pending order's own "Confirmar venta" above. */}
-              {(hasReturn || hasExchange) && (
-                <span className="order-card__packaging-hint">
-                  Esta venta ya tiene una devolución/cambio registrado — no se puede editar
-                </span>
-              )}
             </div>
           )}
         </>
@@ -1608,8 +1613,9 @@ function OrderCard({
                       ? Math.max(item.quantity, itemStock - committedQtyInDraft(item.variantId, idx))
                       : undefined
                   const thumb = bestItemImage(`draft-${idx}`, item.mainImageUrl, item.productId)
+                  const locked = !!item.protectedReturn
                   return (
-                  <tr key={idx}>
+                  <tr key={idx} className={locked ? 'order-card__edit-row--locked' : undefined}>
                     <td className="admin-table__cell--media">
                       {thumb ? (
                         <button
@@ -1633,6 +1639,11 @@ function OrderCard({
                       {item.productName}
                       {item.size && ` — ${item.size}`}
                       {item.colorName && `, ${item.colorName}`}
+                      {locked && (
+                        <p className="page-block__hint" title="Ya tiene una devolución/cambio registrado — usa Devolución/Cambio para modificarla">
+                          Con devolución/cambio
+                        </p>
+                      )}
                     </td>
                     <td data-label="Precio">
                       <NumberField
@@ -1643,6 +1654,7 @@ function OrderCard({
                         value={item.unitPrice}
                         onValueChange={(n) => updateDraftItem(idx, { unitPrice: Math.max(0, n) })}
                         style={{ width: 80 }}
+                        disabled={locked}
                       />
                       {item.manuallyPriced && (
                         <p
@@ -1661,6 +1673,7 @@ function OrderCard({
                         value={item.quantity}
                         onValueChange={(n) => updateDraftItem(idx, { quantity: Math.max(1, n) })}
                         style={{ width: 60 }}
+                        disabled={locked}
                       />
                     </td>
                     <td data-label="Descuento (por unidad)">
@@ -1672,6 +1685,7 @@ function OrderCard({
                         value={item.discountAmount ?? 0}
                         onValueChange={(n) => updateDraftItem(idx, { discountAmount: n, discountReason: null })}
                         style={{ width: 80 }}
+                        disabled={locked}
                       />
                       {item.discountReason && <p className="page-block__hint">{item.discountReason}</p>}
                     </td>
@@ -1680,10 +1694,11 @@ function OrderCard({
                         type="checkbox"
                         checked={!!item.isGift}
                         onChange={(e) => updateDraftItem(idx, { isGift: e.target.checked })}
+                        disabled={locked}
                       />
                     </td>
                     <td className="admin-table__actions">
-                      <button type="button" className="btn btn--ghost btn--sm" onClick={() => removeDraftItem(idx)}>
+                      <button type="button" className="btn btn--ghost btn--sm" onClick={() => removeDraftItem(idx)} disabled={locked}>
                         Quitar
                       </button>
                     </td>
